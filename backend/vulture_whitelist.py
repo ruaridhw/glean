@@ -251,3 +251,4 @@ question_for_turn  # schemas.py, the server's own question for a turn number
 on_llm_end  # llm.py, LangChain callback hook called by the framework
 categories  # DiscoverResponse field serialized by FastAPI and read by the app
 hidden  # HouseholdSearchResponse field serialized by FastAPI and read by the app
+rebuilt_projection  # DynamoCorpusBackend, the rebuild's dry run (scripts/build_recipe_index.py --dry-run)
