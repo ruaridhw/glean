@@ -22,6 +22,12 @@ uv run python scripts/enrich_corpus.py --local .cache/glean_recipe_cache --dry-r
 # a free compare). The sample and its v5-check/ answers live outside the repo; `make check-attributes SAMPLE=...`.
 uv run python scripts/check_recipe_attributes.py enrich --sample <sample-dir>
 uv run python scripts/check_recipe_attributes.py compare --sample <sample-dir>
+# recalibrates the bars from prod's stored answers (#222), free: export a versioned calibration set (read-only;
+# it lives outside the repo, --upload is owner-run), then replay the bars over it and print each curve.
+uv run python -m scripts.export_calibration_set --table glean-recipes-<env> --bucket <recipe-cache-bucket> --labels ... --labelled-corpus ... --out <dir>
+uv run python -m scripts.calibrate_bars --set <dir> --out <dir>/curves
+# a bar change reaches planning only when the projection is rebuilt; preview what it would relabel first.
+uv run python scripts/build_recipe_index.py --table glean-recipes-<env> --bucket <recipe-cache-bucket> --dry-run
 ```
 
 ## Architecture
