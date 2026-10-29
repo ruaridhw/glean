@@ -104,13 +104,13 @@ def test_whole_food_is_a_score_with_its_levels_lowest_first() -> None:
     assert [level.value for level in WHOLE_FOOD_LEVELS] == ["processed", "mixed", "whole"]
 
 
-# The bars the 50-recipe check settled (v5-check/report.md, 2026-10-25). Provisional: one sample of 50.
+# The bars the 2026-10-29 calibration set chose (#222): 450 labelled recipes whose content is still current.
 MEASURED_BARS = {
-    "main_protein": 0.80,
-    "main_carb": 0.80,
-    "dish_type": 0.80,
+    "main_protein": 0.70,
+    "main_carb": 0.70,
+    "dish_type": 0.95,
     "cuisine": 0.85,
-    "whole_food": 0.90,
+    "whole_food": 0.85,
 }
 
 
@@ -130,8 +130,8 @@ def test_a_bar_is_tunable_per_attribute_and_only_for_that_attribute() -> None:
     questions = attribute_questions(bars={"cuisine": 0.75})
 
     assert questions["cuisine"].bar.threshold == 0.75
-    assert questions["main_protein"].bar.threshold == 0.80
-    assert questions["whole_food"].bar.threshold == 0.90  # the measured bar, untouched by the override
+    assert questions["main_protein"].bar.threshold == MEASURED_BARS["main_protein"]
+    assert questions["whole_food"].bar.threshold == MEASURED_BARS["whole_food"]  # untouched by the override
 
 
 @pytest.mark.parametrize("threshold", [0.69, 0.5, 0.0, 1.01])
@@ -187,7 +187,7 @@ def test_whole_food_accepts_the_level_with_the_highest_probability() -> None:
 
 
 def test_a_confidence_that_clears_one_attributes_bar_can_miss_anothers() -> None:
-    """The measured bars differ: 0.86 is enough for cuisine (0.85) and not for whole food (0.90)."""
+    """The measured bars differ: 0.86 is enough for cuisine (0.85) and not for dish type (0.95)."""
     questions = attribute_questions()
 
     def read(attribute: str, value: str) -> str | None:
@@ -196,7 +196,7 @@ def test_a_confidence_that_clears_one_attributes_bar_can_miss_anothers() -> None
         )
 
     assert read("cuisine", "thai") == "thai"
-    assert read("whole_food", "whole") == UNSURE
+    assert read("dish_type", "curry") == UNSURE
 
 
 def test_whole_food_below_its_bar_is_stored_and_reads_as_unsure() -> None:
@@ -304,11 +304,12 @@ def test_a_full_run_stores_a_label_or_an_unsure_for_every_attribute_and_a_bucket
 def test_a_question_below_its_bar_is_reported_as_unsure_not_as_labelled(tmp_path: Path) -> None:
     corpus = _corpus(tmp_path)
 
-    # The fake answers 0.9 at its top option; a 0.95 bar for one attribute stores `unsure` for it alone.
+    # The fake answers 0.9 at its top option; a 0.95 bar for one attribute stores `unsure` for it alone. Dish
+    # type ships at 0.95 too, so it is held at 0.80 here to keep main protein the only one under its bar.
     report = run_enrichment(
         corpus,
         FakeDecisionApi().client(),
-        enrichers=(AttributeEnricher(bars={"main_protein": 0.95}),),
+        enrichers=(AttributeEnricher(bars={"main_protein": 0.95, "dish_type": 0.80}),),
     )
 
     coverage = report.question("attribute:main_protein")

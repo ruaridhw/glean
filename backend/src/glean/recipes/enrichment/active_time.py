@@ -64,12 +64,11 @@ _QUESTION = ScoreQuestion(
 )
 
 
-# Active time keeps the 0.8 the spec starts at, and it is the one bar the 50-recipe check did not move. The
-# model is rarely confident about hands-on work: 35 of the sample's 50 answers were under even the 0.7 floor,
-# at 0.70 the 15 it accepted were right 86.7% of the time, and at the shipped 0.80 the sample accepted a single
-# answer and that one was wrong (it said 15-30 where the label was "<=15", the safe direction). So the time
-# bucket is close to inert in practice: nearly every recipe reads as `unsure` and the household's cap falls
-# back to total time, which is what it did before V5. A second sample is what would change this.
+# Active time keeps the 0.8 the spec starts at: no bar from the 0.7 floor up meets the 95% target. On the
+# 2026-10-29 calibration set (#222; 450 current labelled recipes) 0.70 accepts 97 answers and is right on 80 (82.5%,
+# Wilson 95% lower 73.7%), and 0.80 accepts 21 and is right on 19 (90.5%, lower 71.1%). The model is rarely
+# confident about hands-on work, so 90% of prod recipes read `unsure` here and the household's cap falls back to
+# total time, as it did before V5. Moving this needs a better question, not a lower bar.
 ACTIVE_TIME_BAR = DEFAULT_ATTRIBUTE_BAR
 
 

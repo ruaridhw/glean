@@ -48,22 +48,30 @@ __all__ = [
 # The whole-food scale's order: lowest level first, which is the order a `score` question's criteria take.
 WHOLE_FOOD_LEVELS: tuple[WholeFood, ...] = (WholeFood.PROCESSED, WholeFood.MIXED, WholeFood.WHOLE)
 
-# The bars the 50-recipe check settled (spec 6.1, "Confidence bars"; G1). One sample, split across both import
-# sources, labelled by an independent model and adjudicated by the owner only where it and the decision model
-# disagreed, so these are provisional and a second sample is what would move them. At these bars that sample
-# scored: main_protein 48/48 accepted, 100% right; main_carb 48/48, 100%; dish_type 42/42, 97.6%; cuisine 36/36
-# at 0.85, 100%; whole_food 25/25 at 0.90, 96%. dish_type accepts the most at 0.75 (43/43, 97.7%) but 0.80 is
-# the spec's starting bar and the extra acceptance was one recipe, so it stays where G1 put it.
+# The bars the 2026-10-29 calibration set chose (#222, `scripts/calibrate_bars.py`). The set is prod's stored
+# answers beside an independent Opus labeller's labels (the 50-recipe check's labels win where they exist), scored
+# only where the label was made against the content the corpus still holds and the answer is current: 450 of the
+# 632 labelled recipes (182 had their ingredient names change since labelling). Each bar is the lowest of 0.70 to
+# 0.95 that is right at least 95% of the time on at least 20 accepted answers (`check_recipe_attributes`'s rule):
+#
+#   main_protein 0.70: 433/437 right (99.1%, Wilson 95% lower 97.7%), 97.1% coverage
+#   main_carb    0.70: 422/438 (96.3%, lower 94.1%), 97.3% coverage
+#   dish_type    0.95: 249/257 (96.9%, lower 94.0%), 57.1% coverage. Raised: at the old 0.80 it was right only
+#                      306/334 (91.6%). Its labels are the noisiest — the two Opus passes disagree on 7% of them —
+#                      and on the labels both agree on, 0.85 meets the target (287/302, 95.0%).
+#   cuisine      0.85: 220/231 (95.2%, lower 91.7%), 51.3% coverage. Unchanged: 0.80 is 93.6% (234/250).
+#   whole_food   0.85: 222/228 (97.4%, lower 94.4%), 50.7% coverage. Lowered from 0.90 (188/190, 98.9%).
 #
 # A bar is not part of a question's criteria hash, and it is applied when an answer is read, not when it is
 # stored: retuning one therefore takes effect on the next read with no re-ask — raising it turns the labels it
-# now rejects into `unsure`, lowering it recovers labels stored under the old bar.
+# now rejects into `unsure`, lowering it recovers labels stored under the old bar. Planning reads the attributes
+# the projection cached at its last rebuild, so a retune reaches planning when the projection is rebuilt.
 MEASURED_BARS: dict[str, float] = {
-    "main_protein": 0.80,
-    "main_carb": 0.80,
-    "dish_type": 0.80,
+    "main_protein": 0.70,
+    "main_carb": 0.70,
+    "dish_type": 0.95,
     "cuisine": 0.85,
-    "whole_food": 0.90,
+    "whole_food": 0.85,
 }
 
 _PROTEIN = ChoiceQuestion(
