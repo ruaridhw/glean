@@ -331,6 +331,14 @@ class DynamoCorpusBackend:
         """The cached projection document, as planning sees it."""
         return self._load_projection().projection
 
+    def rebuilt_projection(self) -> RecipeProjection:
+        """The projection a full rebuild would publish, computed from the table and not published.
+
+        The rebuild's dry run: compare it with `projection()` to see what a rebuild would change (after a bar
+        change, which recipes' attributes it would relabel) before anything is written.
+        """
+        return self._projection_from_table()
+
     def snapshot(
         self,
         *,

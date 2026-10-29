@@ -947,6 +947,20 @@ def test_a_snapshot_reads_every_recipe_and_answer_and_writes_nothing(
     assert projections.data == published_before
 
 
+def test_a_rebuilt_projection_can_be_read_without_publishing_it(
+    backend: DynamoCorpusBackend, projections: _CountingProjectionStore
+) -> None:
+    recipe = next(r for r in synthetic_corpus() if r.external_id == "rec_tomato_pasta")
+    backend.save(recipe)
+    backend.save_answers([_labelled_answer("rec_tomato_pasta", "attribute:cuisine", "italian")])
+    published = projections.data
+
+    rebuilt = backend.rebuilt_projection()
+
+    assert rebuilt == loads(published)
+    assert projections.data == published
+
+
 def test_a_paced_snapshot_waits_for_the_units_each_page_consumed(backend: DynamoCorpusBackend) -> None:
     pages = [
         {"Items": [], "ConsumedCapacity": {"CapacityUnits": 4.0}, "LastEvaluatedKey": {"pk": "a", "sk": "b"}},
