@@ -148,6 +148,8 @@ src/glean/
 │                     # POST /receipts/describe (text → normalised ingredients)
 ├── recipe_api/       # recipe-api.com HTTP client + blob_store (S3 / filesystem cache seam)
 ├── recipes/          # GET /recipes/search, GET /recipes/{id}
+│                     # POST /recipes/discover: the browse feed. discover.py is pure (categories, ordering,
+│                     #   reasons, cursor) and reuses planning's eligibility and name matching; no model call
 │                     # POST /recipes/import-url (LLM-parsed web scrape)
 │                     # attributes.py: the G1 attribute contract (enums, RecipeAttributes, the time-cap rule)
 │                     # corpus.py: RecipeCorpusStore + the CorpusBackend seam (blob adapter)
