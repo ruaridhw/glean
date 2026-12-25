@@ -49,6 +49,9 @@ void main() {
     bool fromReceipt = false,
     bool fromCheckedItems = false,
   }) async {
+    // Lets the last add's snack bar leave, so it does not cover the button.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
     unawaited(
       harness.router.pushNamed(
         AppRoutes.intakeReview.name,
@@ -151,7 +154,7 @@ void main() {
   ) async {
     await tester.runAsync(() async {
       await harness.db.customStatement(
-        "INSERT INTO catalogue_items (id, name, group_id, form, source, "
+        'INSERT INTO catalogue_items (id, name, group_id, form, source, '
         "stock_amount_per_unit) VALUES ('sausages', 'sausages', 'red_meat', "
         "'fresh', 'seed', '{\"units\":57}')",
       );
@@ -205,18 +208,18 @@ void main() {
     unawaited(harness.router.pushNamed(AppRoutes.intakeManualEntry.name));
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
-    await tester.enterText(labeledTextField('Ingredient name'), 'walnuts');
+    await tester.enterText(labeledTextField('Ingredient name'), 'celeriac');
     await tester.enterText(labeledTextField('Quantity'), '2');
     await tap(tester, find.widgetWithText(ChoiceChip, 'units'));
     await tap(tester, find.byType(DropdownButtonFormField<String>));
-    await tap(tester, find.text('Nuts & seeds').last);
+    await tap(tester, find.text('Root veg').last);
     await tap(tester, find.text('Add to pantry').last);
     expect(find.text('1 unit is'), findsOneWidget);
     expect(await held(tester), isEmpty);
     await tester.enterText(field(0), '5');
     await tester.pump();
     await tap(tester, confirm());
-    expect(await held(tester), [('walnuts', 2, 'units')]);
+    expect(await held(tester), [('celeriac', 2, 'units')]);
   });
 
   gleanWidgetTest('the edit sheet asks before saving a pack', (tester) async {

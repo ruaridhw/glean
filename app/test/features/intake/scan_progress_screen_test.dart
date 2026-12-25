@@ -223,6 +223,7 @@ void main() {
 
       expect(find.byType(ReviewScreen), findsOneWidget);
       final widget = tester.widget<ReviewScreen>(find.byType(ReviewScreen));
+      expect(widget.args.fromReceipt, isTrue);
       expect(widget.args.destination, ReviewDestination.pantry);
       expect(widget.args.items.single.name, 'Milk');
       expect(widget.args.items.single.groupId, 'dairy');

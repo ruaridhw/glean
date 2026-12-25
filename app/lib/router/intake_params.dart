@@ -68,6 +68,7 @@ class ReviewArgs {
     this.originalDescription,
     this.returnToShop = false,
     this.fromCheckedItems = false,
+    this.fromReceipt = false,
   });
 
   final ReviewDestination destination;
@@ -83,6 +84,9 @@ class ReviewArgs {
   /// True when the items are the Shop tab's checked rows ("Done shopping"), not a parse response. Confirming
   /// adds them to the pantry and clears them from the list in one step, with one Undo for both.
   final bool fromCheckedItems;
+
+  /// True when the items were read off a scanned receipt.
+  final bool fromReceipt;
 }
 
 /// `extra` for [AppRoutes.intakeScan]: whether the chain returns to the Shop tab.

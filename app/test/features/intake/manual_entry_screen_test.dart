@@ -81,41 +81,31 @@ void main() {
       expect(find.text('kale'), findsOneWidget);
     });
 
-    testWidgets(
-      'a unit mismatch shows a targeted message, not the generic "try '
-      'again"',
-      (WidgetTester tester) async {
-        // Establishes 'units' as chives' canonical/row unit.
-        await pantry.addItem(
-          userId: 'test-user',
-          name: 'chives',
-          quantity: 3,
-          unit: 'units',
-          groupId: 'onions_and_garlic',
-        );
+    testWidgets('a unit that cannot join what is held is asked about, not '
+        'refused', (WidgetTester tester) async {
+      await pantry.addItem(
+        userId: 'test-user',
+        name: 'chives',
+        quantity: 3,
+        unit: 'units',
+        groupId: 'onions_and_garlic',
+      );
 
-        await pumpManualEntry(tester);
+      await pumpManualEntry(tester);
 
-        await tester.enterText(labeledTextField('Ingredient name'), 'chives');
-        await tester.enterText(labeledTextField('Quantity'), '10');
-        // 'g' is the default chip selection — no conversion path to the
-        // existing row's 'units'.
-        await tester.tap(find.byType(DropdownButtonFormField<String>));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Onions & garlic').last);
-        await tester.pumpAndSettle();
+      await tester.enterText(labeledTextField('Ingredient name'), 'chives');
+      await tester.enterText(labeledTextField('Quantity'), '10');
+      // 'g' is the default chip selection, which 'units' cannot take yet.
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Onions & garlic').last);
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Add to pantry'));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to pantry'));
+      await tester.pumpAndSettle();
 
-        expect(
-          find.textContaining('chives is stocked in units'),
-          findsOneWidget,
-        );
-        expect(find.text('Could not save this item. Try again.'), findsNothing);
-        // Still on this screen — the row was not committed.
-        expect(find.byType(ManualEntryScreen), findsOneWidget);
-      },
-    );
+      expect(find.text('1 unit is'), findsOneWidget);
+      expect(find.byType(ManualEntryScreen), findsOneWidget);
+    });
   });
 }

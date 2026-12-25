@@ -9,12 +9,13 @@ import 'package:glean/data/providers/database_providers.dart';
 import 'package:glean/data/seed/ingredient_groups.dart';
 import 'package:glean/data/providers/repository_providers.dart';
 import 'package:glean/data/repositories/pantry_repository.dart'
-    show PantryUnitMismatchException;
+    show PantryItemInput, PantryUnitMismatchException;
 import 'package:glean/design_system/design_system.dart';
 import 'package:glean/router/app_routes.dart';
 import 'package:go_router/go_router.dart';
 
 import '../pantry/pantry_presentation.dart';
+import '../pantry/widgets/size_sheet.dart';
 
 const List<String> _commonUnits = <String>['g', 'ml', 'units', 'kg', 'l'];
 
@@ -49,15 +50,37 @@ class _ManualEntryScreenState extends ConsumerState<ManualEntryScreen> {
 
     setState(() => _saving = true);
     try {
-      await ref
-          .read(pantryRepositoryProvider)
-          .addItem(
-            userId: ref.read(currentUserIdProvider),
+      final pantry = ref.read(pantryRepositoryProvider);
+      final String userId = ref.read(currentUserIdProvider);
+      final questions = await pantry.sizeQuestions(
+        userId: userId,
+        items: <PantryItemInput>[
+          PantryItemInput(
             name: name,
             quantity: quantity,
             unit: _unit,
             groupId: groupId,
-          );
+          ),
+        ],
+      );
+      if (!mounted) return;
+      // The button's spinner must not run behind the sheet.
+      setState(() => _saving = false);
+      final sizes = await SizeSheet.ask(
+        context,
+        questions,
+        actionLabel: 'Add to pantry',
+      );
+      if (!mounted || sizes == null) return;
+      setState(() => _saving = true);
+      await pantry.addItem(
+        userId: userId,
+        name: name,
+        quantity: quantity,
+        unit: _unit,
+        groupId: groupId,
+        sizes: sizes,
+      );
       if (!mounted) return;
       ref.read(hapticsProvider).mediumImpact();
       GleanSnackBar.show(context, 'Added to pantry');

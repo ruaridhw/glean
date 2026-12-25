@@ -7,6 +7,7 @@ import 'package:glean/data/util/week.dart';
 import 'package:glean/design_system/design_system.dart';
 
 import '../pantry_presentation.dart';
+import 'size_sheet.dart';
 
 /// Quantity + unit + expiry, with explicit Save/Cancel and real validation.
 class QuantityEditSheet extends ConsumerStatefulWidget {
@@ -64,15 +65,32 @@ class _QuantityEditSheetState extends ConsumerState<QuantityEditSheet> {
 
     setState(() => _saving = true);
     try {
-      await ref
-          .read(pantryRepositoryProvider)
-          .updateItem(
-            id: widget.item.id,
-            userId: ref.read(currentUserIdProvider),
-            quantity: quantity,
-            unit: unit,
-            expiryDate: _expiryDate,
-          );
+      final pantry = ref.read(pantryRepositoryProvider);
+      final String userId = ref.read(currentUserIdProvider);
+      final questions = await pantry.sizeQuestionsForEdit(
+        userId: userId,
+        id: widget.item.id,
+        quantity: quantity,
+        unit: unit,
+      );
+      if (!mounted) return;
+      // The button's spinner must not run behind the sheet.
+      setState(() => _saving = false);
+      final sizes = await SizeSheet.ask(
+        context,
+        questions,
+        actionLabel: 'Save',
+      );
+      if (!mounted || sizes == null) return;
+      setState(() => _saving = true);
+      await pantry.updateItem(
+        id: widget.item.id,
+        userId: userId,
+        quantity: quantity,
+        unit: unit,
+        expiryDate: _expiryDate,
+        sizes: sizes,
+      );
       ref.read(hapticsProvider).mediumImpact();
       if (mounted) Navigator.of(context).pop();
     } catch (_) {

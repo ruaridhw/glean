@@ -179,7 +179,7 @@ void main() {
               reviewId: 'good',
               name: 'onion',
               quantity: 3,
-              unit: 'unit',
+              unit: 'g',
               confidence: 0.9,
               groupId: 'onions_and_garlic',
             ),
@@ -187,7 +187,7 @@ void main() {
               reviewId: 'bad',
               name: 'mystery item',
               quantity: 1,
-              unit: 'unit',
+              unit: 'g',
               confidence: 0.9,
               groupId: 'not_a_real_category', // rejected by the group FK
             ),
@@ -360,7 +360,17 @@ void main() {
         await pumpReview(tester, flour);
         await type(tester, 'kg', 'pack');
 
-        expect(await confirm(tester), (1, 'pack', null));
+        await tester.tap(find.text('Add 1 item'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('sizes.field.0')), '500');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('sizes.confirm')));
+        await tester.pumpAndSettle();
+
+        final row = (await tester.runAsync(
+          () => pantry.getAll('test-user'),
+        ))!.single;
+        expect((row.quantity, row.unit, row.unitPrice), (500, 'g', null));
       });
 
       testWidgets('and comes back with the scanned unit, whatever the name is '
@@ -492,7 +502,7 @@ void main() {
               quantity: 1,
               unit: 'g',
               confidence: 0.9,
-              groupId: 'grains',
+              groupId: 'snacks_and_treats',
             ),
           ],
         ),
@@ -512,49 +522,41 @@ void main() {
       expect(saved.unit, 'units');
     });
 
-    testWidgets(
-      'a unit mismatch shows a targeted message, not the generic "try '
-      'again"',
-      (WidgetTester tester) async {
-        // Establishes 'units' as garlic's canonical/row unit — mirrors
-        // `pantry_repository_test.dart`'s equivalent mixed-unit regression.
-        await pantry.addItem(
-          userId: 'test-user',
-          name: 'garlic',
-          quantity: 3,
-          unit: 'units',
-          groupId: 'onions_and_garlic',
-        );
+    testWidgets('a unit that cannot join what is held is asked about, not '
+        'refused', (WidgetTester tester) async {
+      await pantry.addItem(
+        userId: 'test-user',
+        name: 'garlic',
+        quantity: 3,
+        unit: 'units',
+        groupId: 'onions_and_garlic',
+      );
 
-        await pumpReview(
-          tester,
-          const ReviewArgs(
-            destination: ReviewDestination.pantry,
-            items: <ReviewItemDraft>[
-              ReviewItemDraft(
-                reviewId: 'a',
-                name: 'garlic',
-                quantity: 50,
-                unit: 'g',
-                confidence: 0.9,
-                groupId: 'onions_and_garlic',
-              ),
-            ],
-          ),
-        );
+      await pumpReview(
+        tester,
+        const ReviewArgs(
+          destination: ReviewDestination.pantry,
+          items: <ReviewItemDraft>[
+            ReviewItemDraft(
+              reviewId: 'a',
+              name: 'garlic',
+              quantity: 50,
+              unit: 'g',
+              confidence: 0.9,
+              groupId: 'onions_and_garlic',
+            ),
+          ],
+        ),
+      );
 
-        await tester.tap(find.text('Add 1 item'));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text('Add 1 item'));
+      await tester.pumpAndSettle();
 
-        // Names the ingredient, both units, and what actually fixes it —
-        // never the misleading generic message, since retrying identical
-        // input would fail identically every time.
-        expect(
-          find.textContaining('garlic is stocked in units'),
-          findsOneWidget,
-        );
-        expect(find.text('Could not save. Please try again.'), findsNothing);
-      },
-    );
+      expect(find.text('1 unit is'), findsOneWidget);
+      expect(
+        find.text('Some is already in your pantry, counted in units.'),
+        findsOneWidget,
+      );
+    });
   });
 }
