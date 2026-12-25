@@ -2,7 +2,7 @@
 
 `discover` is pure: the corpus and the household's request go in, a page comes out. Nothing is remembered
 between pages. The same request over the same corpus always gives the same order, so the cursor is only a
-position in it.
+position in it, with the time the browse began.
 
 A recipe planning would refuse (dietary decisions, disliked ingredients, a thumbs down, cooked in the last
 six weeks) is in no category. Those rules, and the matching of pantry names to ingredients, are planning's own.
@@ -21,7 +21,7 @@ import hashlib
 import statistics
 from collections import Counter, deque
 from dataclasses import dataclass
-from datetime import date, datetime  # noqa: TC003 -- the request model reads `date` at runtime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from functools import lru_cache
 from typing import TYPE_CHECKING
@@ -68,9 +68,12 @@ _BLEND_FRESH = 0.75
 _BLEND_TIME_WEEKNIGHT = 1.25
 _BLEND_TIME_WEEKEND = 0.5
 _BLEND_JITTER = 0.2
-# A like halves in weight every six weeks; this much weight is worth half the signal.
+# A like halves in weight every six weeks; this much weight is worth half the signal. One like is thin evidence, so it
+# nudges the feed and several together steer it.
 _LIKE_HALF_LIFE_DAYS = 42
-_LIKE_HALF_STRENGTH = 0.5
+_LIKE_HALF_STRENGTH = 1.5
+# A card may lead with "You liked ..." from this strength, which takes more than one like.
+_LIKE_LEAD_STRENGTH = 0.42
 # A shared protein says less about taste than a shared cuisine.
 _PROTEIN_LIKE = 0.8
 
@@ -81,6 +84,9 @@ _URGENT_LEAD_DAYS = 2
 _EXPIRY_GAP = 3
 # A card is of reasonable quality, and may be taken over the best for variety, when it scores this share of the best.
 _REASONABLE_SHARE = 0.45
+# ... or is this close to it. Where little is known about a household every score is small, and a share alone would let
+# its one signal shut everything else out.
+_REASONABLE_GAP = 0.75
 # Each recent card with the same reason, cuisine or main protein costs a candidate this much.
 _REPEAT_PENALTY = 0.9
 _CUISINE_PENALTY = 0.4
@@ -226,7 +232,7 @@ def discover(
     now: datetime,
 ) -> DiscoverResponse:
     """The page of `request.category` at `request.cursor`. Raises `InvalidCursor` for a cursor it never issued."""
-    start = _offset(request.cursor, request.category)
+    start, now = _position(request.cursor, request.category, now)
     eligible = _eligible(request, summaries, dietary_excluded_ids, now=now)
     matches = _pantry_matches(request.pantry, eligible)
     taste = _taste(request.cooked_history, summaries, attributes, now=now)
@@ -253,7 +259,7 @@ def discover(
         ]
     return DiscoverResponse(
         items=items,
-        next_cursor=_cursor(request.category, end) if end < len(members[request.category]) else None,
+        next_cursor=_cursor(request.category, end, now) if end < len(members[request.category]) else None,
         categories=[
             DiscoverCategory(id=category, title=_title(category, taste)) for category in Category if members[category]
         ],
@@ -539,15 +545,23 @@ class _Blend:
             values[_Lead.LIKED] = _BLEND_LIKED * strength
         if self._active_mins(summary, kind) is not None:
             values[_Lead.TIME] = self._time_weight
-        facts = set(values)
-        if not (match.have >= 2 and match.have * 2 >= match.needed):
-            facts.discard(_Lead.STOCK)
+        facts = self._facts(values, kind, match)
         if _not_had(kind, self._taste) is not None:
             cuisine_new = kind.cuisine not in _NO_CUISINE and kind.cuisine not in self._taste.recent_cuisines
             protein_new = kind.main_protein not in _NO_PROTEIN and kind.main_protein not in self._taste.recent_proteins
             values[_Lead.FRESH] = _BLEND_FRESH * (0.6 * cuisine_new + 0.4 * protein_new)
             facts.add(_Lead.FRESH)
         return values, facts
+
+    def _facts(self, values: Mapping[_Lead, float], kind: RecipeAttributes, match: _Match) -> set[_Lead]:
+        """The signals strong enough to be the reason a card gives, and not only part of its score."""
+        facts = set(values)
+        if not (match.have >= 2 and match.have * 2 >= match.needed):
+            facts.discard(_Lead.STOCK)
+        strongest = max(self._cuisine_likes.get(kind.cuisine, 0.0), self._protein_likes.get(kind.main_protein, 0.0))
+        if strongest < _LIKE_LEAD_STRENGTH:
+            facts.discard(_Lead.LIKED)
+        return facts
 
     def _scored(self, eligible: Sequence[RecipeSummary]) -> list[_Card]:
         """Every eligible recipe with its score and leading reason, best first."""
@@ -609,7 +623,8 @@ class _Blend:
         ]
 
     def _rarely_cooked(self, kind: RecipeAttributes) -> bool:
-        if kind.cuisine in self._liked or kind.cuisine in self._cuisine_likes:
+        liked = kind.cuisine in self._liked or kind.cuisine in self._cuisine_likes
+        if liked or kind.main_protein in self._protein_likes:
             return False
         cuisine = kind.cuisine not in _NO_CUISINE and self._cooked_cuisines[kind.cuisine] <= _WILD_MAX_COOKS
         dish = kind.dish_type not in _NO_DISH and self._cooked_dishes[kind.dish_type] <= _WILD_MAX_COOKS
@@ -664,6 +679,9 @@ class _Blend:
         return f"Only {self._active_mins(summary, kind)} minutes hands-on"
 
 
+type _Queues = dict[tuple[_Lead, Cuisine, MainProtein], deque[_Card]]
+
+
 class _Layout:
     """Cards in feed order: unlike neighbours, reasons that vary, expiring food spaced out, a wildcard at intervals."""
 
@@ -675,10 +693,11 @@ class _Layout:
 
     def extend(self, cards: Sequence[_Card], wildcards: Sequence[_Card], length: int) -> None:
         """Add `cards`, best first, until the feed holds `length` or they run out."""
-        # One queue for each reason and cuisine, so that the best of every combination can be chosen from.
-        queues: dict[tuple[_Lead, Cuisine], deque[_Card]] = {}
+        # One queue for each reason, cuisine and protein, so that the best of every combination can be chosen from.
+        queues: _Queues = {}
         for card in cards:
-            queues.setdefault((card.lead, self._kinds[card.summary.external_id].cuisine), deque()).append(card)
+            kind = self._kinds[card.summary.external_id]
+            queues.setdefault((card.lead, kind.cuisine, kind.main_protein), deque()).append(card)
         wild = deque(wildcards)
         left = len(cards)
         while left and len(self.feed) < length:
@@ -699,13 +718,13 @@ class _Layout:
                 return card
         return None
 
-    def _urgent(self, queues: Mapping[tuple[_Lead, Cuisine], deque[_Card]]) -> _Card | None:
+    def _urgent(self, queues: _Queues) -> _Card | None:
         """The first slot goes to food that goes off within a day, when a card leads with it."""
         if self.feed:
             return None
         urgent = (
             card
-            for (lead, _cuisine), queue in queues.items()
+            for (lead, _cuisine, _protein), queue in queues.items()
             if lead is _Lead.EXPIRY
             for card in queue
             if card.summary.external_id in self._urgent_ids
@@ -717,25 +736,24 @@ class _Layout:
             return None
         return self._head(wild, unlike=True)
 
-    def _next(self, queues: Mapping[tuple[_Lead, Cuisine], deque[_Card]]) -> _Card:
+    def _next(self, queues: _Queues) -> _Card:
         recent = [lead for _summary, lead in self.feed[-_REASON_WINDOW:]]
         expiry_waits = _Lead.EXPIRY in recent[-_EXPIRY_GAP:]
         # Give up the expiry spacing before the rule on similar dishes, and both only when nothing else is left.
         for unlike, spaced in ((True, True), (True, False), (False, True), (False, False)):
             heads = [
                 card
-                for (lead, _cuisine), queue in queues.items()
+                for (lead, _cuisine, _protein), queue in queues.items()
                 if not (spaced and expiry_waits and lead is _Lead.EXPIRY)
                 if (card := self._head(queue, unlike=unlike)) is not None
             ]
             if heads:
                 break
         best = max(card.score for card in heads)
+        reasonable = min(best * _REASONABLE_SHARE, best - _REASONABLE_GAP)
         before = recent[-1] if recent else None
         varied = [
-            card
-            for card in heads
-            if (card.lead is not before or card.lead is _Lead.NONE) and card.score >= best * _REASONABLE_SHARE
+            card for card in heads if (card.lead is not before or card.lead is _Lead.NONE) and card.score >= reasonable
         ]
         repeats = Counter(recent)
         cuisines = Counter(self._kinds[summary.external_id].cuisine for summary, _lead in self.feed[-_CUISINE_WINDOW:])
@@ -875,19 +893,35 @@ def _item(summary: RecipeSummary, reason: str) -> DiscoverItem:
     )
 
 
-def _cursor(category: Category, offset: int) -> str:
-    return base64.urlsafe_b64encode(f"{category.value}:{offset}".encode()).decode()
+def _cursor(category: Category, offset: int, now: datetime) -> str:
+    """Where the next page starts, and the time its order is worked out for."""
+    return base64.urlsafe_b64encode(f"{category.value}:{offset}:{_millis(now)}".encode()).decode()
 
 
-def _offset(cursor: str | None, category: Category) -> int:
+def _position(cursor: str | None, category: Category, now: datetime) -> tuple[int, datetime]:
+    """The offset of the page, and the time the browse began: how recent a cook or a like is moves the order, so every
+    page has to be ordered by the first one's clock or recipes would repeat and be skipped."""
     if cursor is None:
-        return 0
+        return 0, _at(_millis(now))
     try:
-        name, _, offset = (
-            base64.b64decode(cursor.encode("ascii"), altchars=b"-_", validate=True).decode().partition(":")
-        )
+        parts = base64.b64decode(cursor.encode("ascii"), altchars=b"-_", validate=True).decode().split(":")
     except (binascii.Error, UnicodeError) as exc:
         raise InvalidCursor("unreadable cursor") from exc
-    if name != category.value or not (offset.isascii() and offset.isdigit()) or len(offset) > 9:
+    numbers = parts[1:]
+    if (
+        parts[0] != category.value
+        or len(numbers) != 2
+        or not all(number.isascii() and number.isdigit() for number in numbers)
+        or len(numbers[0]) > 9
+        or len(numbers[1]) > 13
+    ):
         raise InvalidCursor("cursor does not belong to this category")
-    return int(offset)
+    return int(numbers[0]), _at(int(numbers[1]))
+
+
+def _millis(moment: datetime) -> int:
+    return int(moment.timestamp() * 1000)
+
+
+def _at(millis: int) -> datetime:
+    return datetime.fromtimestamp(millis / 1000, UTC)

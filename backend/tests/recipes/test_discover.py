@@ -325,7 +325,7 @@ def test_the_reason_says_when_a_shared_cuisine_was_liked(days, when):
     summaries = [recipe("liked", "x"), recipe("a", "y")]
     attributes = {"liked": attrs(Cuisine.MEXICAN), "a": attrs(Cuisine.MEXICAN)}
 
-    result = page(summaries, attributes, cooked_history=[cooked("liked", days, "up")])
+    result = page(summaries, attributes, cooked_history=[cooked("liked", days, "up")], category="because_you_liked")
 
     assert next(item for item in result.items if item.external_id == "a").reason == f"You liked Mexican {when}"
 
