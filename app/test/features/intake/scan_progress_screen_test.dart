@@ -208,6 +208,7 @@ void main() {
               'confidence': 0.95,
               'category': 'dairy',
               'food_group': 'dairy',
+              'size_estimated': true,
             },
           ],
         });
@@ -221,6 +222,7 @@ void main() {
       await pumpProgress(tester);
       await tester.pumpAndSettle();
 
+      expect(find.text('Estimated size'), findsOneWidget);
       expect(find.byType(ReviewScreen), findsOneWidget);
       final widget = tester.widget<ReviewScreen>(find.byType(ReviewScreen));
       expect(widget.args.fromReceipt, isTrue);
