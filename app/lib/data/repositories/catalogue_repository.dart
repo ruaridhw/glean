@@ -63,7 +63,20 @@ class CatalogueRepository {
           item.overrideOnceOpenedShelfLifeDays ??
           onceOpened[item.form] as int?,
       section: overridden((o) => o.section) ?? item.section ?? 'Other',
+      stockAmountPerUnit: {
+        for (final MapEntry(:key, :value)
+            in (jsonDecode(item.stockAmountPerUnit ?? '{}') as Map).entries)
+          key as String: (value as num).toDouble(),
+      },
+      // Weights are measured against the catalogue's own stock unit, which a household override does not change.
+      amountUnit: item.overrideStockUnit ?? group.stockUnit,
     );
+  }
+
+  /// [effectiveIngredient] for the item [ingredient] is linked to; null when it is linked to none.
+  Future<EffectiveIngredient?> effectiveFor(Ingredient ingredient) async {
+    final String? itemId = ingredient.catalogueItemId;
+    return itemId == null ? null : effectiveIngredient(itemId);
   }
 
   /// How [ingredient] is tracked in this household: `counted`, `presence` or `perishable`. Its catalogue item
@@ -183,6 +196,7 @@ class CatalogueRepository {
                 i.overrides.onceOpenedShelfLifeDays,
               ),
               section: Value(i.section),
+              stockAmountPerUnit: Value(jsonEncode(i.stockAmountPerUnit)),
             ),
         ]);
         b.insertAllOnConflictUpdate(_db.catalogueItemRedirects, [

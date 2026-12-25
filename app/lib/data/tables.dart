@@ -254,6 +254,9 @@ class CatalogueItems extends Table {
   IntColumn get overrideOnceOpenedShelfLifeDays => integer().nullable()();
   TextColumn get section => text().nullable()();
 
+  /// JSON object: what one of each count unit comes to in the item's stock unit.
+  TextColumn get stockAmountPerUnit => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

@@ -117,6 +117,12 @@ void main() {
         for (final String t in tables)
           if (!rewritten.contains(t)) t: _rows(old, t, oldColumns[t]!),
       };
+      // The upgrade clears the last full sync, so the next one is full.
+      if (before['catalogue_sync_state'] case final rows?) {
+        before['catalogue_sync_state'] = [
+          for (final row in rows) [...row.take(3), ''],
+        ];
+      }
       final oldIngredients = <Map<String, Object?>>[
         for (final Row r in old.select('SELECT * FROM ingredients ORDER BY id'))
           Map<String, Object?>.of(r),
@@ -136,7 +142,7 @@ void main() {
 
       final upgraded = sqlite3.open(file.path);
       addTearDown(upgraded.close);
-      expect(upgraded.select('PRAGMA user_version').single.values.single, 9);
+      expect(upgraded.select('PRAGMA user_version').single.values.single, 10);
       for (final String t in before.keys) {
         expect(
           _rows(upgraded, t, oldColumns[t]!).length,

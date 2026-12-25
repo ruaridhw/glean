@@ -1,6 +1,7 @@
 // Unit conversion. The backend's recipe-import parser (backend/src/glean/recipes/ingredient_parser.py) is the
 // reference for factors and densities; `backend/tests/recipes/test_unit_vocabulary.py` reads the tables below and
 // fails when the two drift, so keep them as literal maps.
+import '../models/effective_ingredient.dart';
 
 /// The practical units an AI-proposed shopping item may carry. The backend's `ShoppingUnit` enum
 /// (backend/src/glean/shopping/schemas.py) mirrors this list by hand until a shared schema package exists;
@@ -163,7 +164,7 @@ String canonicalUnitFor(String unit) {
   return _units[spelling]?.base ?? spelling;
 }
 
-enum NormalizeSource { identity, lookup, density }
+enum NormalizeSource { identity, lookup, density, pieceWeight }
 
 class NormalizeResult {
   const NormalizeResult({
@@ -177,14 +178,16 @@ class NormalizeResult {
   final NormalizeSource source;
 }
 
-/// Converts `quantity`/`unit` into `canonicalUnit`, which may be any unit, using the density table for
-/// volume<->mass conversions keyed by `canonicalName`. The result's unit is `canonicalUnit` in its one spelling.
-/// Returns null when no conversion path exists (caller falls back to the raw quantity/unit).
+/// Converts `quantity`/`unit` into `canonicalUnit`, which may be any unit. Volume and mass meet through the density
+/// table, keyed by `canonicalName`; counts meet weights and each other through what one piece of [ingredient] comes
+/// to, when its catalogue item says. The result's unit is `canonicalUnit` in its one spelling. Returns null when no
+/// conversion path exists (caller falls back to the raw quantity/unit).
 NormalizeResult? normalizeUnit({
   required double quantity,
   required String unit,
   required String? canonicalUnit,
   required String canonicalName,
+  EffectiveIngredient? ingredient,
 }) {
   final from = _spellingOf(unit);
   final to = canonicalUnit == null ? from : _spellingOf(canonicalUnit);
@@ -196,33 +199,45 @@ NormalizeResult? normalizeUnit({
     );
   }
 
-  final source = _units[from];
-  final target = _units[to];
+  var source = _units[from];
+  var target = _units[to];
   if (source == null || target == null) return null;
 
-  final baseQuantity = quantity * source.factor;
-  if (source.base == target.base) {
-    return NormalizeResult(
-      quantity: baseQuantity / target.factor,
-      unit: to,
-      source: NormalizeSource.lookup,
-    );
+  var method = NormalizeSource.lookup;
+  if (source.base != target.base) {
+    // A count with a known piece weight stands for that much of the unit the weight is in.
+    ({double factor, String base}) weighed(({double factor, String base}) u) {
+      final amount = ingredient?.stockAmountPerUnit[u.base];
+      final amountUnit = _units[ingredient?.amountUnit];
+      if (amount == null || amountUnit == null) return u;
+      method = NormalizeSource.pieceWeight;
+      return (
+        factor: u.factor * amount * amountUnit.factor,
+        base: amountUnit.base,
+      );
+    }
+
+    source = weighed(source);
+    target = weighed(target);
   }
 
-  final density =
-      _ingredientDensity[canonicalName.split(',').first.trim().toLowerCase()];
-  if (density == null) return null;
-  final double converted;
-  if (source.base == 'ml' && target.base == 'g') {
-    converted = baseQuantity * density;
-  } else if (source.base == 'g' && target.base == 'ml') {
-    converted = baseQuantity / density;
-  } else {
-    return null;
+  var baseQuantity = quantity * source.factor;
+  if (source.base != target.base) {
+    final density =
+        _ingredientDensity[canonicalName.split(',').first.trim().toLowerCase()];
+    if (density == null) return null;
+    if (source.base == 'ml' && target.base == 'g') {
+      baseQuantity *= density;
+    } else if (source.base == 'g' && target.base == 'ml') {
+      baseQuantity /= density;
+    } else {
+      return null;
+    }
+    method = NormalizeSource.density;
   }
   return NormalizeResult(
-    quantity: converted / target.factor,
+    quantity: baseQuantity / target.factor,
     unit: to,
-    source: NormalizeSource.density,
+    source: method,
   );
 }

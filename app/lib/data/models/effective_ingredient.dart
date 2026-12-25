@@ -11,6 +11,8 @@ class EffectiveIngredient {
     required this.unopenedShelfLifeDays,
     required this.onceOpenedShelfLifeDays,
     required this.section,
+    this.stockAmountPerUnit = const <String, double>{},
+    this.amountUnit,
   });
 
   /// The surviving item's id, which differs from the id asked for when that one was merged into another.
@@ -31,4 +33,10 @@ class EffectiveIngredient {
   /// Null where opening makes no difference, or the ingredient never expires.
   final int? onceOpenedShelfLifeDays;
   final String section;
+
+  /// What one of each count unit (`units`, `clove`) of this ingredient comes to in [amountUnit]; empty where unknown.
+  final Map<String, double> stockAmountPerUnit;
+
+  /// The unit [stockAmountPerUnit] is measured in: the catalogue's own `g` or `ml`.
+  final String? amountUnit;
 }

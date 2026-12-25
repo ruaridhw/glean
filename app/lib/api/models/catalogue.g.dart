@@ -96,12 +96,21 @@ CatalogueItemDto _$CatalogueItemDtoFromJson(Map<String, dynamic> json) =>
             (v) =>
                 (v as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
           ),
+          stockAmountPerUnit: $checkedConvert(
+            'stock_amount_per_unit',
+            (v) =>
+                (v as Map<String, dynamic>?)?.map(
+                  (k, e) => MapEntry(k, (e as num).toDouble()),
+                ) ??
+                {},
+          ),
         );
         return val;
       },
       fieldKeyMap: const {
         'densityGPerMl': 'density_g_per_ml',
         'formerIds': 'former_ids',
+        'stockAmountPerUnit': 'stock_amount_per_unit',
       },
     );
 
