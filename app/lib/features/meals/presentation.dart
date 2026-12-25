@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:glean/api/api_exception.dart';
 import 'package:glean/api/models/recipes.dart';
 import 'package:glean/data/models/recipe_view.dart';
+import 'package:glean/data/util/quantity_format.dart';
 
 /// One icon+label pair for a recipe's meta row (time / servings / difficulty), using Material `_rounded` icons.
 class RecipeMetaItem {
@@ -93,7 +94,7 @@ String formatIngredientLine(IngredientLine ingredient) {
   if (ingredient.quantity == 0 && ingredient.unit.isEmpty) {
     return base;
   }
-  final String quantity = _formatQuantity(ingredient.quantity);
+  final String quantity = formatQuantity(ingredient.quantity, ingredient.unit);
   if (ingredient.unit == 'pcs') {
     return '${quantity}x $base';
   }
@@ -101,12 +102,6 @@ String formatIngredientLine(IngredientLine ingredient) {
     return '$quantity${ingredient.unit} $base';
   }
   return '$quantity ${ingredient.unit} $base';
-}
-
-String _formatQuantity(double quantity) {
-  return quantity == quantity.roundToDouble()
-      ? quantity.toStringAsFixed(0)
-      : quantity.toString();
 }
 
 /// An ordered instruction step, flattened from either `RecipeInstructionStep`

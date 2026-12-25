@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:glean/data/models/pantry_item_view.dart';
 import 'package:glean/data/util/week.dart';
+import '../../data/util/quantity_format.dart';
 
 /// Display metadata for a pantry section, keyed by food group. Several food groups fold into one display
 /// section (`vegetables` and `fruit` under "Veg & Fruit"; `carbohydrates`/`fats`/`condiments` under "Cupboard"),
@@ -121,22 +122,9 @@ List<PantrySection> groupPantryItems(List<PantryItemView> items) {
   ];
 }
 
-/// Renders a quantity without a trailing ".0" for whole numbers.
-String formatPantryQuantity(double quantity, String unit) {
-  final String qtyText = quantity == quantity.roundToDouble()
-      ? quantity.toStringAsFixed(0)
-      : _trimTrailingZeros(quantity);
-  return '$qtyText $unit';
-}
-
-String _trimTrailingZeros(double value) {
-  String text = value.toStringAsFixed(2);
-  if (text.contains('.')) {
-    text = text.replaceFirst(RegExp(r'0+$'), '');
-    text = text.replaceFirst(RegExp(r'\.$'), '');
-  }
-  return text;
-}
+/// "1½ units", "200 g".
+String formatPantryQuantity(double quantity, String unit) =>
+    '${formatQuantity(quantity, unit)} $unit';
 
 /// Tone for an expiry badge.
 enum ExpiryTone { expired, soon, later }
