@@ -21,6 +21,7 @@ from glean.meal_plan.dietary_decisions import (
     DIETARY_DECISIONS_KEY,
     DIETARY_FLAGS,
     PREFERENCE_THRESHOLD,
+    REVIEWED_EXCLUSIONS,
     THRESHOLDS,
     TREE_NUT_FREE,
     DietaryCalibration,
@@ -56,6 +57,17 @@ def test_a_recipe_a_stored_decision_flags_is_excluded_though_its_ingredients_loo
     _store_decisions(corpus, {("rec_pesto", "tree-nut-free"): 0.9, ("rec_tomato", "tree-nut-free"): 0.02})
 
     assert _ids(corpus, ["Tree-Nut-Free"]) == {"rec_tomato"}
+
+
+@pytest.mark.parametrize("recipe_id", sorted(REVIEWED_EXCLUSIONS[TREE_NUT_FREE]))
+def test_a_recipe_a_person_ruled_out_stays_out_though_the_model_clears_it(tmp_path, recipe_id: str) -> None:
+    corpus = _corpus(tmp_path, [(recipe_id, "Carrot Salad", ["carrot"]), ("rec_other", "Soup", ["leek"])])
+    clear = {(rid, flag): 0.01 for rid in (recipe_id, "rec_other") for flag in ("tree-nut-free", "peanut-free")}
+    _store_decisions(corpus, clear)
+
+    assert _ids(corpus, ["tree-nut-free"]) == {"rec_other"}
+    assert _ids(corpus, ["nut-free"]) == {"rec_other"}
+    assert _ids(corpus, ["peanut-free"]) == {recipe_id, "rec_other"}
 
 
 def test_tree_nut_and_peanut_decisions_are_independent(tmp_path) -> None:
