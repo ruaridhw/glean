@@ -30,7 +30,7 @@ QUANTITY_RULES = """- One line or phrase gives one item, holding the total: "two
   - Any other thing sold by weight or volume is "g" or "ml": return the total in g or ml across all packs. A pack, bag,
     tin, bottle or loaf is not a unit: a pack of sausages is grams, and so is "1 sausages".
   - For those, a printed size always wins, converted from kg or litres where needed: "HALLOUMI 225G" bought twice is
-    450 g.
+    450 g. Food with a weight or volume printed is never "units", however many were bought.
   - With no size printed or stated, estimate the usual UK supermarket pack for that product and multiply by the
     number bought, taking the name, brand words and price as clues: "BROWN SUGAR 1.35" is 500 g.
   - "units" is otherwise only for things bought and used one at a time: eggs (a box of 6 is 6), loose onions, lemons
