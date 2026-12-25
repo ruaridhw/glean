@@ -1,6 +1,6 @@
 // Brings a device's ingredients into step with what the catalogue has learnt: names of counted produce that turn
-// out to be one item become one ingredient, amounts said under a name for part of an item are counted in that part, and stock held by
-// weight of something counted whole becomes a count.
+// out to be one item become one ingredient, amounts said under a name for part of an item are counted in that part,
+// and stock held by weight of something counted whole becomes a count.
 import 'package:drift/drift.dart';
 
 import 'database.dart';

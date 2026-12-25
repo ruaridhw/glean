@@ -202,9 +202,10 @@ class CatalogueRepository {
   }
 
   /// Upserts everything in [changes] by stable id, links the ingredients it names (see
-  /// `GleanDatabase.linkIngredientsToCatalogue`), joins those it shows to be one (see [IngredientMerge]) and records its version, all or nothing: a failure part-way
-  /// leaves the previous version in place so the same changes are fetched again. [fullSync] marks [changes] as
-  /// the answer to a `since=0` request, which restarts the clock on the next full sync.
+  /// `GleanDatabase.linkIngredientsToCatalogue`), joins those it shows to be one (see [IngredientMerge]) and records
+  /// its version, all or nothing: a failure part-way leaves the previous version in place so the same changes are
+  /// fetched again. [fullSync] marks [changes] as the answer to a `since=0` request, which restarts the clock on the
+  /// next full sync.
   Future<void> applyChanges(
     CatalogueSyncResponse changes, {
     required DateTime now,
