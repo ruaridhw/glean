@@ -46,7 +46,7 @@ class GleanDatabase extends _$GleanDatabase {
   GleanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration {
@@ -103,6 +103,9 @@ class GleanDatabase extends _$GleanDatabase {
           }
           if (from < 8) {
             await _addHouseholdProfiles(m);
+          }
+          if (from < 9) {
+            await _removeUsedUpPantryRows(m);
           }
         });
       },
@@ -353,6 +356,34 @@ class GleanDatabase extends _$GleanDatabase {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'household_profiles'",
     ).get();
     if (existing.isEmpty) await m.createTable(householdProfiles);
+  }
+
+  // A cook that uses a pantry row up now deletes it, so the rows already cooked to nothing go too. Their expiry
+  // and price move onto the cooks that can still be undone first; a price counted in another unit than the cook's
+  // is left behind. Guarded by what the file already holds so replaying the step changes nothing.
+  Future<void> _removeUsedUpPantryRows(Migrator m) async {
+    final columns = await customSelect(
+      'PRAGMA table_info(cooked_adjustments)',
+    ).get();
+    if (!columns.any((c) => c.read<String>('name') == 'previous_expiry_date')) {
+      await m.addColumn(
+        cookedAdjustments,
+        cookedAdjustments.previousExpiryDate,
+      );
+      await m.addColumn(cookedAdjustments, cookedAdjustments.previousUnitPrice);
+    }
+    const emptied =
+        'FROM pantry_items p WHERE p.user_id = cooked_adjustments.user_id '
+        'AND p.ingredient_id = cooked_adjustments.ingredient_id '
+        'AND p.quantity < 1e-9';
+    await customStatement(
+      'UPDATE cooked_adjustments SET '
+      'previous_expiry_date = (SELECT p.expiry_date $emptied), '
+      'previous_unit_price = (SELECT p.unit_price $emptied '
+      'AND p.unit = cooked_adjustments.unit) '
+      'WHERE EXISTS (SELECT 1 $emptied)',
+    );
+    await customStatement('DELETE FROM pantry_items WHERE quantity < 1e-9');
   }
 
   // The groups the app works from before its first sync. A sync later overwrites them by id.

@@ -55,19 +55,31 @@ class PantryAdditionReceipt {
   final List<PantryAddition> additions;
 }
 
-/// What was actually removed from a pantry row for one ingredient during "Cooked", so `PlanRepository` can
-/// record it in `cooked_adjustments` and undo can restore it precisely.
+/// What was actually removed from a pantry row for one ingredient during "Cooked", and the row as it stood
+/// before, so `PlanRepository` can record it in `cooked_adjustments` and undo can restore it precisely.
 class PantryCookDelta {
   const PantryCookDelta({
     required this.unit,
     required this.amountApplied,
     required this.previousLastUsedAt,
+    required this.previousExpiryDate,
+    required this.previousUnitPrice,
+    required this.isUnconverted,
   });
 
+  /// The row's unit, which [amountApplied] and [previousUnitPrice] are counted in.
   final String unit;
   final double amountApplied;
   final String? previousLastUsedAt;
+  final String? previousExpiryDate;
+  final double? previousUnitPrice;
+
+  /// Nothing was taken because the amount cannot be converted into the row's unit.
+  final bool isUnconverted;
 }
+
+/// Conversions leave float residue that must not count as stock.
+const double _residue = 1e-9;
 
 /// Thrown by [PantryRepository.addItem] (via `_upsert`) when an add would merge into an existing row under a
 /// unit no conversion path connects to that row's unit (e.g. 'g' stock added to in 'units'). Summing would
@@ -329,9 +341,8 @@ class PantryRepository {
           name,
         );
         if (added == null) continue;
-        // Conversions leave float residue that must not count as stock.
         final double difference = row.quantity - added.quantity;
-        final double left = difference < 1e-9 ? 0 : difference;
+        final double left = difference < _residue ? 0 : difference;
         final previous = addition.previous;
         if (previous == null && left == 0) {
           await (_db.delete(
@@ -600,46 +611,57 @@ class PantryRepository {
     });
   }
 
-  /// Decrements the pantry row for [ingredientId], floored at zero, as part
-  /// of marking a meal "Cooked". Returns the amount actually removed (which
-  /// may be less than [amount] if the pantry held less than that) and the
-  /// row's previous `lastUsedAt` — both are what `PlanRepository` needs to
-  /// reverse this exactly later. Returns null if there is no pantry row for
-  /// this ingredient (nothing to decrement, nothing to undo).
+  /// Takes [amount] of [unit] from the pantry row for [ingredientId] as part of marking a meal "Cooked",
+  /// converted into the row's unit, never more than the row holds. A row with nothing left is deleted. An amount
+  /// that is not positive, has no unit or cannot be converted takes nothing. Returns null if there is no pantry
+  /// row for this ingredient (nothing to decrement, nothing to undo).
   Future<PantryCookDelta?> decrementForCook({
     required String userId,
     required int ingredientId,
     required double amount,
+    required String unit,
     required DateTime now,
   }) async {
-    final row =
-        await (_db.select(_db.pantryItems)..where(
-              (t) =>
-                  t.userId.equals(userId) & t.ingredientId.equals(ingredientId),
-            ))
-            .getSingleOrNull();
+    final row = await _rowFor(userId, ingredientId);
     if (row == null) return null;
 
-    final applied = amount > row.quantity ? row.quantity : amount;
-    await (_db.update(
-      _db.pantryItems,
-    )..where((t) => t.id.equals(row.id))).write(
-      PantryItemsCompanion(
-        quantity: Value(row.quantity - applied),
-        lastUsedAt: Value(now.toIso8601String()),
-        updatedAt: Value(now.toIso8601String()),
-      ),
-    );
+    final bool measured = amount > 0 && unit.trim().isNotEmpty;
+    final wanted = measured
+        ? _convert(
+            (quantity: amount, unit: unit, unitPrice: null),
+            row.unit,
+            (await _ingredientById(ingredientId)).canonicalName,
+          )
+        : null;
+    var applied = wanted?.quantity ?? 0;
+    final bool usedUp = applied > 0 && row.quantity - applied < _residue;
+    if (usedUp) applied = row.quantity;
+
+    final target = _db.pantryItems;
+    if (usedUp) {
+      await (_db.delete(target)..where((t) => t.id.equals(row.id))).go();
+    } else {
+      await (_db.update(target)..where((t) => t.id.equals(row.id))).write(
+        PantryItemsCompanion(
+          quantity: Value(row.quantity - applied),
+          lastUsedAt: Value(now.toIso8601String()),
+          updatedAt: Value(now.toIso8601String()),
+        ),
+      );
+    }
     return PantryCookDelta(
       unit: row.unit,
       amountApplied: applied,
       previousLastUsedAt: row.lastUsedAt,
+      previousExpiryDate: row.expiryDate,
+      previousUnitPrice: row.unitPrice,
+      isUnconverted: measured && wanted == null,
     );
   }
 
-  /// Reverses [decrementForCook] exactly: restores the applied quantity always, and the prior `lastUsedAt`
-  /// only when [restoreLastUsedAt] is true. If the user deleted the pantry row after cooking, recreates it
-  /// best-effort (there is no prior expiry to restore).
+  /// Reverses [decrementForCook]. The amount is converted into the row's current unit and added to it, keeping
+  /// the row's expiry and price; a row it cannot be converted into is left alone. A missing row is recreated as
+  /// the cook found it.
   ///
   /// Quantity is additive and safe to always restore, but `lastUsedAt` is last-writer-wins:
   /// `PlanRepository.undoCooked` passes [restoreLastUsedAt] explicitly so undoing an earlier cook while a later
@@ -650,17 +672,16 @@ class PantryRepository {
     required double amount,
     required String unit,
     required String? previousLastUsedAt,
+    required String? previousExpiryDate,
+    required double? previousUnitPrice,
     required DateTime now,
     bool restoreLastUsedAt = true,
   }) async {
-    final row =
-        await (_db.select(_db.pantryItems)..where(
-              (t) =>
-                  t.userId.equals(userId) & t.ingredientId.equals(ingredientId),
-            ))
-            .getSingleOrNull();
+    final row = await _rowFor(userId, ingredientId);
 
     if (row == null) {
+      // A cook that took nothing has no stock to bring back.
+      if (amount <= 0) return;
       // Nothing exists to "leave alone" — there is no current value, only
       // the snapshot this adjustment carries — so restore it regardless of
       // [restoreLastUsedAt].
@@ -672,6 +693,8 @@ class PantryRepository {
               ingredientId: ingredientId,
               quantity: amount,
               unit: unit,
+              unitPrice: Value(previousUnitPrice),
+              expiryDate: Value(previousExpiryDate),
               lastUsedAt: Value(previousLastUsedAt),
               updatedAt: now.toIso8601String(),
             ),
@@ -679,11 +702,18 @@ class PantryRepository {
       return;
     }
 
+    final returned = _convert(
+      (quantity: amount, unit: unit, unitPrice: null),
+      row.unit,
+      (await _ingredientById(ingredientId)).canonicalName,
+    );
+    if (returned == null) return;
+
     await (_db.update(
       _db.pantryItems,
     )..where((t) => t.id.equals(row.id))).write(
       PantryItemsCompanion(
-        quantity: Value(row.quantity + amount),
+        quantity: Value(row.quantity + returned.quantity),
         lastUsedAt: restoreLastUsedAt
             ? Value(previousLastUsedAt)
             : const Value.absent(),

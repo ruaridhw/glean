@@ -163,6 +163,10 @@ class CookedAdjustments extends Table {
   // so undo restores that too, not just the quantity.
   TextColumn get previousLastUsedAt => text().nullable()();
   TextColumn get createdAt => text()();
+  // The row's expiry and its price per one [unit] before this cook: a cook that uses a row up deletes it, and
+  // undo recreates it from these.
+  TextColumn get previousExpiryDate => text().nullable()();
+  RealColumn get previousUnitPrice => real().nullable()();
 }
 
 /// `ingredientId` is NOT NULL: manual entries resolve an ingredient identity through `IngredientsRepository`
