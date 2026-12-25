@@ -10,18 +10,13 @@ import '../../data/util/quantity_format.dart';
 String formatShoppingItemLabel(ShoppingListItemView item) {
   if (item.neededFor.isNotEmpty) {
     final String amounts = item.neededFor
-        .map((amount) => _amount(amount.quantity, amount.unit))
+        .map((amount) => formatAmount(amount.quantity, amount.unit))
         .join(' + ');
     return '${item.name}, for $amounts';
   }
   if (item.quantity == null) return item.name;
-  return '${item.name} · ${_amount(item.quantity!, item.unit ?? '')}';
+  return '${item.name} · ${formatAmount(item.quantity!, item.unit ?? '')}';
 }
-
-String _amount(double quantity, String unit) => <String>[
-  formatQuantity(quantity, unit),
-  if (unit.isNotEmpty) unit,
-].join(' ');
 
 /// Every render of a plan-derived row carries a visible tag, so its origin is never a mystery after the
 /// insertion itself (done by the Plan feature via `ShoppingRepository.addGapsForRecipe`).

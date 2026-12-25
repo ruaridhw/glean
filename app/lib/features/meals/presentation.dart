@@ -101,7 +101,7 @@ String formatIngredientLine(IngredientLine ingredient) {
   if (_compactUnits.contains(ingredient.unit)) {
     return '$quantity${ingredient.unit} $base';
   }
-  return '$quantity ${ingredient.unit} $base';
+  return '${formatAmount(ingredient.quantity, ingredient.unit)} $base';
 }
 
 /// An ordered instruction step, flattened from either `RecipeInstructionStep`

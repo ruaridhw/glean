@@ -124,7 +124,7 @@ List<PantrySection> groupPantryItems(List<PantryItemView> items) {
 
 /// "1½ units", "200 g".
 String formatPantryQuantity(double quantity, String unit) =>
-    '${formatQuantity(quantity, unit)} $unit';
+    formatAmount(quantity, unit);
 
 /// Tone for an expiry badge.
 enum ExpiryTone { expired, soon, later }

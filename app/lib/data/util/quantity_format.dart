@@ -20,6 +20,45 @@ const Map<int, String> _kitchenFractions = <int, String>{
   75: '¾',
 };
 
+// Unit names that are words, as (one, several), keyed by the stored spelling.
+const Map<String, (String, String)> _words = <String, (String, String)>{
+  'units': ('unit', 'units'),
+  'clove': ('clove', 'cloves'),
+  'slice': ('slice', 'slices'),
+  'leaf': ('leaf', 'leaves'),
+  'cup': ('cup', 'cups'),
+  'pint': ('pint', 'pints'),
+  'pinch': ('pinch', 'pinches'),
+  'dash': ('dash', 'dashes'),
+  'knob': ('knob', 'knobs'),
+  'handful': ('handful', 'handfuls'),
+  'sprig': ('sprig', 'sprigs'),
+  'splash': ('splash', 'splashes'),
+  'bunch': ('bunch', 'bunches'),
+  'pack': ('pack', 'packs'),
+  'bottle': ('bottle', 'bottles'),
+  'bag': ('bag', 'bags'),
+  'box': ('box', 'boxes'),
+};
+
+String _spellingOf(String unit) => normalizeUnit(
+  quantity: 1,
+  unit: unit,
+  canonicalUnit: null,
+  canonicalName: '',
+)!.unit;
+
+/// [quantity] and [unit] as they read together: "1 unit", "2 cloves", "200 g". A unit that is not a countable word
+/// reads as stored.
+String formatAmount(double quantity, String unit) {
+  final String number = formatQuantity(quantity, unit);
+  if (unit.isEmpty) return number;
+  final (String, String)? word = _words[_spellingOf(unit)];
+  if (word == null) return '$number $unit';
+  final int hundredths = _hundredths(quantity);
+  return '$number ${hundredths > 0 && hundredths <= 100 ? word.$1 : word.$2}';
+}
+
 // [quantity] at the precision shown.
 int _hundredths(double quantity) => (quantity * 100).round();
 
@@ -34,13 +73,7 @@ String formatQuantity(double quantity, String unit) {
   final int rest = hundredths.remainder(100);
   if (rest == 0) return '$whole';
 
-  final String spelling = normalizeUnit(
-    quantity: quantity,
-    unit: unit,
-    canonicalUnit: null,
-    canonicalName: '',
-  )!.unit;
-  final String? fraction = _measuredUnits.contains(spelling)
+  final String? fraction = _measuredUnits.contains(_spellingOf(unit))
       ? null
       : _kitchenFractions[rest];
   if (fraction != null) return whole == 0 ? fraction : '$whole$fraction';
