@@ -44,8 +44,8 @@ def _perfect_router() -> MagicMock:
     by_text = {case.text: case for case in (*eval_receipt_sizes.CASES, *eval_receipt_sizes.DESCRIBED)}
 
     def invoke(*_: object, user: str, **__: object) -> ScanResponse:
-        receipt = user.startswith("[")
-        texts = [line["name"] for line in json.loads(user)] if receipt else [user.partition(": ")[2]]
+        receipt = user.startswith("{")
+        texts = [item["name"] for item in json.loads(user)["items"]] if receipt else [user.partition(": ")[2]]
         return ScanResponse(items=[_perfect_item(by_text[text]) for text in texts])
 
     router = MagicMock()
