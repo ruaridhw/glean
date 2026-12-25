@@ -969,6 +969,23 @@ void main() {
         },
       );
 
+      test('cooking a counted amount of a presence-tracked ingredient records '
+          'the use without using any up, and Undo restores the last-used '
+          'date', () async {
+        await stock('bay leaves', 1, 'units', groupId: 'dried_herbs');
+        final before = await larder();
+        final entryId = await planned([('bay leaves', 2, 'pcs')]);
+
+        expect(await cook(entryId), isEmpty);
+
+        final jar = (await pantryRepository.getAll(userId)).single;
+        expect(jar.quantity, 1);
+        expect(jar.lastUsedAt, DateTime(2026, 1, 6));
+
+        await undo(entryId);
+        expect(await larder(), before);
+      });
+
       test('an ingredient whose units do not convert is left and named, while '
           'the rest are deducted', () async {
         await stock('brown sugar', 1, 'units');
