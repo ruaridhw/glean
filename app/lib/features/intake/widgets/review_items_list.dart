@@ -56,6 +56,7 @@ class ReviewItemsList extends StatelessWidget {
           quantityErrorText: row.isActive && row.parsedQuantity == null
               ? 'Enter a quantity greater than 0'
               : null,
+          showsEstimatedSize: isPantry && row.showsEstimatedSize,
           requiresGroup: isPantry && row.groupId == null,
           selectedGroupId: row.groupId,
           onGroupChanged: (value) {

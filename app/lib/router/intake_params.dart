@@ -19,6 +19,7 @@ class ReviewItemDraft {
     this.unitPrice,
     this.groupId,
     this.sourceRowIds = const <int>[],
+    this.sizeEstimated = false,
   });
 
   /// Stable list key assigned once when the draft list is built; never persisted.
@@ -37,6 +38,9 @@ class ReviewItemDraft {
   /// The Shopping rows this draft stands for ("Done shopping" only); confirming clears exactly these.
   final List<int> sourceRowIds;
 
+  /// [quantity] and [unit] are a guess, not read from what was bought.
+  final bool sizeEstimated;
+
   ReviewItemDraft copyWith({
     String? name,
     double? quantity,
@@ -54,6 +58,7 @@ class ReviewItemDraft {
       unitPrice: unitPrice ?? this.unitPrice,
       groupId: groupId ?? this.groupId,
       sourceRowIds: sourceRowIds,
+      sizeEstimated: sizeEstimated,
     );
   }
 }

@@ -21,6 +21,10 @@ ParsedIngredient _$ParsedIngredientFromJson(
       ingredientGroup: $checkedConvert('ingredient_group', (v) => v as String?),
       category: $checkedConvert('category', (v) => v as String?),
       unitPrice: $checkedConvert('unit_price', (v) => (v as num?)?.toDouble()),
+      sizeEstimated: $checkedConvert(
+        'size_estimated',
+        (v) => v as bool? ?? false,
+      ),
     );
     return val;
   },
@@ -28,6 +32,7 @@ ParsedIngredient _$ParsedIngredientFromJson(
     'foodGroup': 'food_group',
     'ingredientGroup': 'ingredient_group',
     'unitPrice': 'unit_price',
+    'sizeEstimated': 'size_estimated',
   },
 );
 
@@ -41,4 +46,5 @@ Map<String, dynamic> _$ParsedIngredientToJson(ParsedIngredient instance) =>
       'ingredient_group': instance.ingredientGroup,
       'category': instance.category,
       'unit_price': instance.unitPrice,
+      'size_estimated': instance.sizeEstimated,
     };

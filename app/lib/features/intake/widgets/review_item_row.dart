@@ -20,6 +20,7 @@ class ReviewItemRow extends StatelessWidget {
     this.selectedGroupId,
     this.onGroupChanged,
     this.requiresGroup = false,
+    this.showsEstimatedSize = false,
   });
 
   final TextEditingController nameController;
@@ -36,6 +37,9 @@ class ReviewItemRow extends StatelessWidget {
   /// True for a pantry-destined row whose ingredient group came back null: the group is optional, so the row can be
   /// confirmed as is (stored unclassified) or given one here. Shop rows never show it.
   final bool requiresGroup;
+
+  /// Says under the quantity and unit that they are a guess.
+  final bool showsEstimatedSize;
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +114,20 @@ class ReviewItemRow extends StatelessWidget {
                 ),
               ],
             ),
+            if (showsEstimatedSize)
+              Padding(
+                padding: EdgeInsets.only(
+                  top: tokens.spacing.sm,
+                  left: tokens.spacing.md,
+                  right: tokens.spacing.md,
+                ),
+                child: Text(
+                  'Estimated size',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             if (quantityErrorText != null)
               Padding(
                 padding: EdgeInsets.only(

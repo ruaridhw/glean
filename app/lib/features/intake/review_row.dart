@@ -35,6 +35,13 @@ class ReviewRow {
   double confidence;
   String? groupId;
 
+  /// True while the fields still hold a guessed size.
+  bool get showsEstimatedSize =>
+      _proposal.sizeEstimated &&
+      parsedQuantity ==
+          parsePositiveQuantity(formatQuantitySeed(_proposal.quantity)) &&
+      unitController.text.trim() == _proposal.unit.trim();
+
   /// Whether this row will be persisted at all: clearing the name is an alternate way to drop a row.
   bool get isActive => selected && nameController.text.trim().isNotEmpty;
 
