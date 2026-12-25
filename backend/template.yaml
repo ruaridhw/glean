@@ -317,8 +317,9 @@ Resources:
     Properties:
       CodeUri: .
       Handler: glean.main.handler
-      # The full recipe projection exceeds the shared 256-MB budget.
-      MemorySize: 512
+      # The full recipe projection exceeds the shared 256-MB budget. A reload holds the old and new copies at once,
+      # which passes 512 MB when the projection carries two models' answers per recipe (ADR 0028).
+      MemorySize: 1024
       Tracing: Active
       Environment:
         Variables:
