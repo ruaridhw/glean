@@ -1,4 +1,4 @@
-/// The Meals tab: a curated recipe library (Saved) plus one inline search affordance (Search).
+/// The Meals tab: a curated recipe library (Saved), an endless browse (Discover) and an inline search (Search).
 library;
 
 import 'package:flutter/material.dart';
@@ -11,11 +11,12 @@ import 'package:glean/router/app_routes.dart';
 import 'package:go_router/go_router.dart';
 
 import 'actions.dart';
+import 'widgets/meals_discover_panel.dart';
 import 'widgets/meals_search_panel.dart';
 import 'widgets/meals_states.dart';
 import 'widgets/recipe_card.dart';
 
-enum MealsTab { saved, search }
+enum MealsTab { saved, discover, search }
 
 class MealsScreen extends ConsumerStatefulWidget {
   const MealsScreen({super.key});
@@ -42,16 +43,22 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             SegmentedButton<MealsTab>(
+              // No icons: three labels need the whole width of a phone, more so at large text.
+              showSelectedIcon: false,
               segments: <ButtonSegment<MealsTab>>[
                 ButtonSegment<MealsTab>(
                   value: MealsTab.saved,
-                  label: Text('Saved (${savedAsync.value?.length ?? 0})'),
-                  icon: const Icon(Icons.bookmark_rounded),
+                  label: _SegmentLabel(
+                    'Saved (${savedAsync.value?.length ?? 0})',
+                  ),
+                ),
+                const ButtonSegment<MealsTab>(
+                  value: MealsTab.discover,
+                  label: _SegmentLabel('Discover'),
                 ),
                 const ButtonSegment<MealsTab>(
                   value: MealsTab.search,
-                  label: Text('Search'),
-                  icon: Icon(Icons.search_rounded),
+                  label: _SegmentLabel('Search'),
                 ),
               ],
               selected: <MealsTab>{_tab},
@@ -62,15 +69,30 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
             ),
             SizedBox(height: tokens.spacing.lg),
             Expanded(
-              child: _tab == MealsTab.search
-                  ? const MealsSearchPanel()
-                  : _SavedRecipesList(savedAsync: savedAsync),
+              child: switch (_tab) {
+                MealsTab.saved => _SavedRecipesList(savedAsync: savedAsync),
+                MealsTab.discover => const MealsDiscoverPanel(),
+                MealsTab.search => const MealsSearchPanel(),
+              },
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// A segment's name on one line, shrunk rather than wrapped when text is large.
+class _SegmentLabel extends StatelessWidget {
+  const _SegmentLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(text, maxLines: 1, softWrap: false),
+  );
 }
 
 class _SavedRecipesList extends ConsumerWidget {

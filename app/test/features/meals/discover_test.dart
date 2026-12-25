@@ -363,8 +363,9 @@ void main() {
       final int requests = backend.bodies.length;
 
       await swipeLeft(tester);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'For you'));
+      await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
       await tester.pumpAndSettle();
+      expect(selected(tester, 'For you'), isTrue);
 
       expect(tester.getTopLeft(find.text('Dish for_you-30')).dy, top);
       expect(backend.bodies, hasLength(requests + 1));
