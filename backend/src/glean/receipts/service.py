@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import TYPE_CHECKING
 
@@ -46,6 +47,14 @@ Given a list of receipt line items (name, quantity, price), return structured it
 - category: the older label for the same item, exactly one of: {_CATEGORY_LIST}.
   Null where none fits (household goods, baking, drinks, snacks, nuts and seeds)
 - confidence: 0.0-1.0 reflecting how certain you are about the normalisation"""
+
+# Textract reads every line of a receipt but its table of items skips some and cuts wrapped names short: on a real
+# 21-item receipt it lost four items and the size of a fifth.
+RECEIPT_SYSTEM_PROMPT = f"""{NORMALISE_SYSTEM_PROMPT}
+
+The input has `items`, a table read from the receipt, and `lines`, every line of text on it in order. The table can
+miss items and cut names short, so take the items from `lines` and use the table to match prices. A name can run on to
+the next line. Headings, totals, savings and payment lines are not items. Where `lines` is empty, use the table."""
 
 VISION_SYSTEM_PROMPT = f"""You are a grocery receipt scanner and ingredient normaliser.
 Given an image of a grocery receipt, extract all line items and return structured items with:
@@ -96,6 +105,26 @@ def _extract_textract_lines(textract_response: dict) -> list[dict]:
     return lines
 
 
+# Lines about how the receipt was paid, and any long or masked number (a card, a loyalty account, a phone number). They
+# say nothing about the shopping, so the model is not sent them. Narrow on purpose: a line dropped here is an item lost.
+_PRIVATE_LINE = re.compile(
+    r"\b(?:visa|mastercard|amex|american express|maestro|contactless|auth(?:orisation)? code|merchant id|terminal id)\b"
+    r"|\*{3,}|x{4,}"
+    r"|(?:\d[ -]?){9,}",
+    re.IGNORECASE,
+)
+
+
+def _extract_textract_text(textract_response: dict) -> list[str]:
+    """Every line of text Textract read, in order, without the payment details."""
+    return [
+        block["Text"]
+        for doc in textract_response.get("ExpenseDocuments", [])
+        for block in doc.get("Blocks", [])
+        if block["BlockType"] == "LINE" and not _PRIVATE_LINE.search(block["Text"])
+    ]
+
+
 @tracer.capture_method
 def _scan_via_textract(image_bytes: bytes, *, llm_router: LLMRouter, aws_region: str, s3_bucket: str) -> ScanResponse:
     """OCR via AWS Textract, then normalise extracted text with the LLM."""
@@ -107,25 +136,28 @@ def _scan_via_textract(image_bytes: bytes, *, llm_router: LLMRouter, aws_region:
     textract = boto3.client("textract", region_name=aws_region)
     try:
         textract_response = textract.analyze_expense(Document={"S3Object": {"Bucket": s3_bucket, "Name": s3_key}})
-        lines = _extract_textract_lines(textract_response)
-        logger.info("textract extracted lines", extra={"count": len(lines)})
+        items = _extract_textract_lines(textract_response)
+        text = _extract_textract_text(textract_response)
+        logger.info("textract extracted lines", extra={"count": len(items), "text_lines": len(text)})
     finally:
         s3.delete_object(Bucket=s3_bucket, Key=s3_key)
 
-    response = normalise_lines(lines, llm_router=llm_router)
-    logger.info("llm normalised items")
+    response = normalise_receipt(items, text, llm_router=llm_router)
+    logger.info("llm normalised items", extra={"count": len(response.items)})
     return response
 
 
-def normalise_lines(lines: list[dict], *, llm_router: LLMRouter) -> ScanResponse:
-    """Turn OCR line items (name, and quantity_raw and price where read) into parsed ingredients."""
+def normalise_receipt(items: list[dict], text: list[str], *, llm_router: LLMRouter) -> ScanResponse:
+    """Turn what OCR read into parsed ingredients: its table of items (name, and quantity_raw and price where read) and
+    every line of text on the receipt."""
     return llm_router.invoke(
         Feature.RECEIPT_SCAN,
         ScanResponse,
-        system=NORMALISE_SYSTEM_PROMPT,
-        user=json.dumps(lines),
+        system=RECEIPT_SYSTEM_PROMPT,
+        user=json.dumps({"items": items, "lines": text}, ensure_ascii=False),
         temperature=0,
-        max_tokens=reply_token_limit(line_count=len(lines)),
+        # An item takes at least two lines of text, its name and its price, unless the table already has it.
+        max_tokens=reply_token_limit(line_count=max(len(items), len(text) // 2)),
         attempts=_NORMALISE_ATTEMPTS,
     )
 

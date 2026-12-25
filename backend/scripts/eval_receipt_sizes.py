@@ -26,7 +26,7 @@ from pydantic import SecretStr
 
 from glean.llm import LLMRouter
 from glean.receipts.schemas import DescribeRequest, ScanResponse
-from glean.receipts.service import describe_purchase, normalise_lines
+from glean.receipts.service import describe_purchase, normalise_receipt
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -109,10 +109,15 @@ def _line(case: Case) -> dict[str, str]:
     return {"name": case.text, "price": case.price or ""} | ({"quantity_raw": case.bought} if case.bought else {})
 
 
+def _text(case: Case) -> list[str]:
+    """The case as lines of text on the receipt."""
+    return [f"{case.bought or 1} {case.text}", case.price or ""]
+
+
 def _ask(case: Case, router: LLMRouter) -> ScanResponse:
     if case.price is None:
         return describe_purchase(DescribeRequest(text=case.text), llm_router=router)
-    return normalise_lines([_line(case)], llm_router=router)
+    return normalise_receipt([_line(case)], _text(case), llm_router=router)
 
 
 def _failed(cases: Sequence[Case], reason: str) -> list[tuple[bool, str]]:
@@ -122,7 +127,8 @@ def _failed(cases: Sequence[Case], reason: str) -> list[tuple[bool, str]]:
 def _one_receipt(router: LLMRouter) -> list[tuple[bool, str]]:
     """Every receipt line in one call. Names come back normalised, so items are matched to lines by their order."""
     try:
-        items = normalise_lines([_line(case) for case in CASES], llm_router=router).items
+        text = [line for case in CASES for line in _text(case)]
+        items = normalise_receipt([_line(case) for case in CASES], text, llm_router=router).items
     except Exception as error:  # one failed call should not lose the rest of a paid run
         return _failed(CASES, f"{type(error).__name__}: {error}")
     if len(items) != len(CASES):
