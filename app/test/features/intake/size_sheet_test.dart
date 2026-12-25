@@ -159,7 +159,7 @@ void main() {
         "'fresh', 'seed', '{\"units\":57}')",
       );
       await harness.db.customStatement(
-        "INSERT INTO catalogue_aliases VALUES ('sausages', 'sausages', "
+        "INSERT INTO catalogue_aliases (key, name, item_id) VALUES ('sausages', 'sausages', "
         "'sausages')",
       );
     });

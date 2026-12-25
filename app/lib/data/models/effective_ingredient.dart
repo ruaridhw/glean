@@ -37,6 +37,11 @@ class EffectiveIngredient {
   /// What one of each count unit (`units`, `clove`) of this ingredient comes to in [amountUnit]; empty where unknown.
   final Map<String, double> stockAmountPerUnit;
 
-  /// The unit [stockAmountPerUnit] is measured in: the catalogue's own `g` or `ml`.
+  /// The unit [stockAmountPerUnit] is measured in: `g` or `ml`.
   final String? amountUnit;
+
+  /// Whether this is something counted whole whose pieces have a weight, such as an onion: stock of it given by
+  /// weight is held as a count.
+  bool get countsPieces =>
+      stockUnit == 'count' && stockAmountPerUnit.isNotEmpty;
 }

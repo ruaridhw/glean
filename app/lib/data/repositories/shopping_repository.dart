@@ -86,7 +86,20 @@ class ShoppingRepository {
     await _householdSections(rows),
     await _trackingModes(rows),
     await _unitSizes(rows),
+    await _countedPieces(rows),
   );
+
+  // The ingredients among [rows] that are counted whole and have a weight per piece.
+  Future<Set<int>> _countedPieces(List<TypedResult> rows) async {
+    final counted = <int>{};
+    for (final joined in rows) {
+      final ingredient = joined.readTable(_db.ingredients);
+      if ((await _catalogue.effectiveFor(ingredient))?.countsPieces ?? false) {
+        counted.add(ingredient.id);
+      }
+    }
+    return counted;
+  }
 
   // What one of each sized unit comes to, for each of the rows' ingredients, by ingredient id.
   Future<Map<int, UnitSizes>> _unitSizes(List<TypedResult> rows) async {
@@ -134,6 +147,7 @@ class ShoppingRepository {
     Map<String, String> householdSections,
     Map<int, String> trackingModes,
     Map<int, UnitSizes> sizes,
+    Set<int> countedPieces,
   ) {
     // What is left of each pantry row, in its own unit, so it is spent once whatever units the meals ask in.
     final remainingStock = <int, double>{};
@@ -183,8 +197,22 @@ class ShoppingRepository {
         continue;
       }
 
-      final double needed = row.quantity ?? 0;
-      final String unit = row.unit ?? 'units';
+      var needed = row.quantity ?? 0;
+      var unit = row.unit ?? 'units';
+      // What is bought by the piece is listed by the piece, however a recipe weighs it.
+      if (countedPieces.contains(row.ingredientId) && isMeasure(unit)) {
+        final count = _convert(
+          needed,
+          unit,
+          'units',
+          row.name,
+          sizes[row.ingredientId] ?? const {},
+        );
+        if (count != null) {
+          needed = count;
+          unit = 'units';
+        }
+      }
       // Cooking would take nothing from this stock, so it is enough whatever the meals ask of it.
       if (stock != null &&
           stock.quantity > 0 &&
@@ -385,8 +413,9 @@ class ShoppingRepository {
     if (trimmed.isEmpty) {
       throw ArgumentError.value(name, 'name', 'cannot be empty');
     }
+    final said = await _ingredients.meaning(trimmed, unit?.trim() ?? '');
     final ingredient = await _ingredients.resolveOrCreate(
-      canonicalName: trimmed,
+      canonicalName: said.name,
     );
     return _db
         .into(_db.shoppingListItems)
@@ -394,9 +423,10 @@ class ShoppingRepository {
           ShoppingListItemsCompanion.insert(
             userId: userId,
             ingredientId: ingredient.id,
-            name: trimmed,
+            name: said.name,
             quantity: Value(quantity),
-            unit: Value(unit?.trim()),
+            // Without an amount there is nothing for a unit to count.
+            unit: Value(quantity == null ? unit?.trim() : said.unit),
           ),
         );
   }
@@ -413,9 +443,12 @@ class ShoppingRepository {
         final name = item.name.trim();
         if (name.isEmpty) continue;
         final String trimmedUnit = item.unit.trim();
-        final String unit = trimmedUnit.isEmpty ? 'units' : trimmedUnit;
+        final said = await _ingredients.meaning(
+          name,
+          trimmedUnit.isEmpty ? 'units' : trimmedUnit,
+        );
         final ingredient = await _ingredients.resolveOrCreate(
-          canonicalName: name,
+          canonicalName: said.name,
           groupId: item.groupId,
         );
         await _db
@@ -424,9 +457,9 @@ class ShoppingRepository {
               ShoppingListItemsCompanion.insert(
                 userId: userId,
                 ingredientId: ingredient.id,
-                name: name,
+                name: said.name,
                 quantity: Value(item.quantity),
-                unit: Value(unit),
+                unit: Value(said.unit),
                 source: Value(ShoppingSource.ai.dbValue),
               ),
             );

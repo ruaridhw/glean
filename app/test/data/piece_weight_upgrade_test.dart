@@ -79,7 +79,7 @@ void main() {
         .get();
     expect(
       '${schema.map((r) => '${r.read<String>('sql')};').join('\n')}\n',
-      File('test/data/fixtures/schema_v11_snapshot.sql').readAsStringSync(),
+      File('test/data/fixtures/schema_v12_snapshot.sql').readAsStringSync(),
       reason: 'the upgrade lands on the schema a fresh install gets',
     );
   });

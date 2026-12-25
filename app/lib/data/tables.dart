@@ -256,8 +256,11 @@ class CatalogueItems extends Table {
   IntColumn get overrideOnceOpenedShelfLifeDays => integer().nullable()();
   TextColumn get section => text().nullable()();
 
-  /// JSON object: what one of each count unit comes to in the item's stock unit.
+  /// JSON object: what one of each count unit comes to, in [amountUnit].
   TextColumn get stockAmountPerUnit => text().nullable()();
+
+  /// `g` or `ml`; null means the item's own stock unit.
+  TextColumn get amountUnit => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -297,6 +300,10 @@ class CatalogueAliases extends Table {
   TextColumn get key => text()();
   TextColumn get name => text()();
   TextColumn get itemId => text()();
+
+  /// The unit one of this name stands for (a `garlic clove` is one `clove` of garlic); null for another name of
+  /// the whole item.
+  TextColumn get unit => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {key};

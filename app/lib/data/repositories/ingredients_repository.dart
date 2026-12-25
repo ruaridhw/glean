@@ -5,11 +5,29 @@ import 'package:drift/drift.dart';
 
 import '../database.dart';
 import '../seed/taxonomy.dart' show otherGroupId;
+import '../util/unit_normalization.dart';
+
+/// An amount of a named ingredient as it is kept.
+typedef NamedAmount = ({String name, String unit, String? preparation});
 
 class IngredientsRepository {
   IngredientsRepository(this._db);
 
   final GleanDatabase _db;
+
+  /// What [name] and an amount in [unit] mean. A name that stands for part of an item (`garlic clove`) is that
+  /// item, and a countable amount under it (`pcs`, `units` or no unit) is that many of the part; a weight or volume
+  /// keeps its unit. Words the name carries beyond a shorter such name come back as the preparation. Any other name
+  /// is returned as given. Everything that turns a name and an amount into an ingredient asks this first.
+  Future<NamedAmount> meaning(String name, String unit) async {
+    final said = await _db.partNamed(name);
+    if (said == null) return (name: name, unit: unit, preparation: null);
+    return (
+      name: said.item.name.toLowerCase(),
+      unit: isCountable(unit) ? said.unit : unit,
+      preparation: said.preparation,
+    );
+  }
 
   /// Resolves an ingredient through the catalogue first: the item named by [catalogueItemId], else the item
   /// [canonicalName] or an alias of it resolves to (a merged item following its redirect), reusing the oldest
@@ -26,7 +44,7 @@ class IngredientsRepository {
     String? apiName,
     String? groupId,
   }) async {
-    final name = canonicalName.toLowerCase().trim();
+    final name = await _keptName(canonicalName);
 
     // Identity comes from the catalogue first: the item the caller names, else the one the name or an alias
     // resolves to. An ingredient already linked to that item is the household's one ingredient for it.
@@ -66,7 +84,7 @@ class IngredientsRepository {
     required String canonicalName,
     String? groupId,
   }) async {
-    final name = canonicalName.toLowerCase().trim();
+    final name = await _keptName(canonicalName);
     final String? itemId = await _db.catalogueItemIdForName(name);
     final existing =
         (itemId == null ? null : await _findByCatalogueItem(itemId)) ??
@@ -100,6 +118,9 @@ class IngredientsRepository {
         if (row.groupId != null) row.id: row.groupId!,
     };
   }
+
+  Future<String> _keptName(String canonicalName) async =>
+      (await meaning(canonicalName.toLowerCase().trim(), '')).name;
 
   // Several rows may name one item, directly or by a former id it absorbed in a merge, so the oldest wins, always.
   Future<Ingredient?> _findByCatalogueItem(String itemId) async {

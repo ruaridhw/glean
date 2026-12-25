@@ -47,7 +47,7 @@ class GleanDatabase extends _$GleanDatabase {
   GleanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration {
@@ -114,6 +114,9 @@ class GleanDatabase extends _$GleanDatabase {
           if (from < 11) {
             await _addUnitSizes(m);
           }
+          if (from < 12) {
+            await _addCountedProduce(m);
+          }
         });
       },
       beforeOpen: (details) async {
@@ -147,6 +150,21 @@ class GleanDatabase extends _$GleanDatabase {
   // before this build could read the weights, so the next sync is made a full one.
   Future<void> _addPieceWeights(Migrator m) async {
     await _addCatalogueItemColumn(m, catalogueItems.stockAmountPerUnit);
+    await customStatement(
+      "UPDATE catalogue_sync_state SET full_synced_at = ''",
+    );
+  }
+
+  // The unit of each item's piece weights and the unit a name stands for, additive only. A file older than v4
+  // gets both tables in their current shape; the next sync is made a full one so both arrive at once.
+  Future<void> _addCountedProduce(Migrator m) async {
+    await _addCatalogueItemColumn(m, catalogueItems.amountUnit);
+    final columns = await customSelect(
+      'PRAGMA table_info(catalogue_aliases)',
+    ).get();
+    if (!columns.any((c) => c.read<String>('name') == 'unit')) {
+      await m.addColumn(catalogueAliases, catalogueAliases.unit);
+    }
     await customStatement(
       "UPDATE catalogue_sync_state SET full_synced_at = ''",
     );
@@ -236,6 +254,7 @@ class GleanDatabase extends _$GleanDatabase {
         for (final i in unlinked) i.id: catalogueNameKey(i.canonicalName),
       };
       final itemByKey = <String, String>{};
+      final unitByKey = <String, String>{};
       final keys = keyOf.values.toSet().toList();
       for (var start = 0; start < keys.length; start += 500) {
         final chunk = keys.sublist(start, (start + 500).clamp(0, keys.length));
@@ -244,6 +263,7 @@ class GleanDatabase extends _$GleanDatabase {
         )..where((t) => t.key.isIn(chunk))).get();
         for (final a in aliases) {
           itemByKey[a.key] = a.itemId;
+          if (a.unit != null) unitByKey[a.key] = a.unit!;
         }
       }
       for (final ingredient in unlinked) {
@@ -259,11 +279,17 @@ class GleanDatabase extends _$GleanDatabase {
             choice != null && await _moveSectionChoice(itemId, choice);
         final sizes = ingredient.unitSizes;
         if (sizes != null) {
-          await saveOverrideSizes(
-            itemId,
-            HouseholdSizes.decode(sizes),
-            keep: true,
-          );
+          var said = HouseholdSizes.decode(sizes);
+          // Under a name that stands for a part, "1" was one of the part.
+          final part = unitByKey[keyOf[ingredient.id]];
+          final one = said.sizes['units'];
+          if (part != null && one != null) {
+            said = HouseholdSizes(
+              sizes: {...said.sizes, part: one}..remove('units'),
+              receiptUnit: said.receiptUnit,
+            );
+          }
+          await saveOverrideSizes(itemId, said, keep: true);
         }
         await (update(
           ingredients,
@@ -331,6 +357,37 @@ class GleanDatabase extends _$GleanDatabase {
       catalogueItems,
     )..where((t) => t.id.equals(itemId))).getSingleOrNull();
     return item?.id;
+  }
+
+  /// The part of a catalogue item [name] stands for, or null when it is not such a name: the item, the unit one of
+  /// the name is, and the words [name] carries beyond a shorter name for the same part.
+  Future<({CatalogueItem item, String unit, String? preparation})?> partNamed(
+    String name,
+  ) async {
+    final key = catalogueNameKey(name);
+    final alias = await (select(
+      catalogueAliases,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
+    final unit = alias?.unit;
+    if (alias == null || unit == null) return null;
+    final itemId = await survivingCatalogueItemId(alias.itemId);
+    final item = await (select(
+      catalogueItems,
+    )..where((t) => t.id.equals(itemId))).getSingleOrNull();
+    if (item == null) return null;
+    final shorter = [
+      for (final other in await (select(
+        catalogueAliases,
+      )..where((t) => t.itemId.equals(alias.itemId))).get())
+        if (other.unit != null && key.startsWith('${other.key} ')) other.key,
+    ]..sort((a, b) => a.length.compareTo(b.length));
+    return (
+      item: item,
+      unit: unit,
+      preparation: shorter.isEmpty
+          ? null
+          : key.substring(shorter.last.length).trim(),
+    );
   }
 
   // The label `ingredient_overrides.section` holds for a stored `StoreSection.dbValue`; null when there is no choice or

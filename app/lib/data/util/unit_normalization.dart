@@ -168,6 +168,10 @@ String canonicalUnitFor(String unit) {
   return _units[spelling]?.base ?? spelling;
 }
 
+/// Whether an amount in [unit] is a bare count of the thing named: `pcs`, `units` or no unit at all.
+bool isCountable(String unit) =>
+    unit.trim().isEmpty || canonicalUnitFor(unit) == 'units';
+
 /// Whether [unit] is measured: a weight or a volume, not a count of something.
 bool isMeasure(String unit) =>
     const {'g', 'ml'}.contains(canonicalUnitFor(unit));

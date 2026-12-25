@@ -130,8 +130,9 @@ class RecipesRepository {
         // Recipe endpoints return no group, so this ingredient may stay unclassified until a pantry/shopping
         // resolution upgrades it. Deliberately no `unit:`: a recipe's unit reflects that recipe's phrasing, not how
         // the ingredient is stocked.
+        final said = await _ingredients.meaning(ing.canonicalName, ing.unit);
         final ingredient = await _ingredients.resolveOrCreate(
-          canonicalName: ing.canonicalName,
+          canonicalName: said.name,
         );
         await _db
             .into(_db.recipeIngredients)
@@ -140,8 +141,9 @@ class RecipesRepository {
                 recipeId: recipeId,
                 ingredientId: ingredient.id,
                 quantity: ing.quantity,
-                unit: ing.unit,
-                preparation: Value(ing.preparation),
+                // "To taste" has no amount for a unit to count.
+                unit: ing.quantity > 0 ? said.unit : ing.unit,
+                preparation: Value(ing.preparation ?? said.preparation),
                 isOptional: Value(ing.isOptional),
                 substitutions: Value(jsonEncode(ing.substitutions)),
               ),
