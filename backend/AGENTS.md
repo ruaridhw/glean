@@ -147,7 +147,8 @@ src/glean/
 ├── receipts/         # POST /receipts/scan (image upload → Textract or vision OCR)
 │                     # POST /receipts/describe (text → normalised ingredients)
 ├── recipe_api/       # recipe-api.com HTTP client + blob_store (S3 / filesystem cache seam)
-├── recipes/          # GET /recipes/search, GET /recipes/{id}
+├── recipes/          # GET /recipes/search (unfiltered: app builds before POST), GET /recipes/{id}
+│                     # POST /recipes/search: leaves out what breaks the household's diet, dislikes or avoided cuisines
 │                     # POST /recipes/discover: the browse feed. discover.py is pure (categories, ordering,
 │                     #   reasons, cursor) and reuses planning's eligibility and name matching; no model call
 │                     # POST /recipes/import-url (LLM-parsed web scrape)

@@ -250,3 +250,4 @@ _answers_belong_to_this_interview  # Pydantic model validator (InterviewRequest)
 question_for_turn  # schemas.py, the server's own question for a turn number
 on_llm_end  # llm.py, LangChain callback hook called by the framework
 categories  # DiscoverResponse field serialized by FastAPI and read by the app
+hidden  # HouseholdSearchResponse field serialized by FastAPI and read by the app

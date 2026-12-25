@@ -9,7 +9,13 @@ from glean.llm import LLMRouter
 from glean.rate_limit import enforce_ai_rate_limit
 from glean.recipes import service
 from glean.recipes.discover import DiscoverRequest, DiscoverResponse, InvalidCursor
-from glean.recipes.schemas import ImportUrlRequest, RecipeOut, RecipeSearchResponse
+from glean.recipes.schemas import (
+    HouseholdSearchRequest,
+    HouseholdSearchResponse,
+    ImportUrlRequest,
+    RecipeOut,
+    RecipeSearchResponse,
+)
 
 router = APIRouter(prefix="/recipes", tags=["recipes"], dependencies=[Depends(verify_cognito_token)])
 
@@ -31,6 +37,16 @@ def search_recipes(
         dietary=dietary,
         page=page,
         per_page=per_page,
+    )
+
+
+@router.post("/search", response_model=HouseholdSearchResponse)
+def search_for_household(
+    request: HouseholdSearchRequest,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> HouseholdSearchResponse:
+    return service.search_for_household(
+        request, recipe_api_base_url=settings.recipe_api_base_url, recipe_api_key=settings.recipe_api_key
     )
 
 

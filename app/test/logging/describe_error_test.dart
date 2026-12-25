@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glean/api/models/recipes.dart';
 import 'package:glean/api/api_client.dart';
 import 'package:glean/logging/logging.dart';
 import 'package:http/http.dart' as http;
@@ -13,7 +14,9 @@ Future<Object> _errorFrom(http.Response response) async {
     httpClient: MockClient((_) async => response),
   );
   try {
-    await client.searchRecipes();
+    await client.searchRecipes(
+      const RecipeSearchRequest(q: 'soup', dietaryFlags: []),
+    );
   } catch (error) {
     return error;
   }

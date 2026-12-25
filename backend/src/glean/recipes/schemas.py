@@ -5,8 +5,9 @@ describe what leaves the backend, not how imported recipes are stored or where
 they came from. Provenance/cache metadata belongs in `StoredRecipe`.
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from glean.meal_plan.schemas import PlanningProfile
 from glean.nutrition import NutritionFields
 
 
@@ -68,6 +69,25 @@ class RecipeSearchResponse(BaseModel):
 
     results: list[RecipeSearchResult]
     total: int
+
+
+class HouseholdSearchRequest(BaseModel):
+    """A recipe search on behalf of a household, whose needs its results must fit."""
+
+    q: str = Field(min_length=1, max_length=200, description="What to look for")
+    dietary_flags: list[str] = Field(default_factory=list, description="Dietary needs no result may break")
+    profile: PlanningProfile | None = Field(
+        default=None,
+        description="The household profile. Recipes with a disliked ingredient or of an avoided cuisine are left out",
+    )
+    page: int = Field(default=1, ge=1)
+    per_page: int = Field(default=20, ge=1, le=100)
+
+
+class HouseholdSearchResponse(RecipeSearchResponse):
+    """One page of the matches that fit the household; `total` counts only those."""
+
+    hidden: int = Field(default=0, description="Matches left out because they do not fit the household")
 
 
 class ImportUrlRequest(BaseModel):

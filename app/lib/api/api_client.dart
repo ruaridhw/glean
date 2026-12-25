@@ -51,13 +51,15 @@ class GleanApiClient {
 
   // --- Recipes ---
 
-  Future<RecipeSearchResponse> searchRecipes({String? q}) {
-    final uri = _uri('/recipes/search', {
-      if (q != null && q.isNotEmpty) 'q': q,
-    });
+  Future<RecipeSearchResponse> searchRecipes(RecipeSearchRequest request) {
+    final uri = _uri('/recipes/search');
     return _send(
       uri,
-      () async => httpClient.get(uri, headers: await _authHeaders()),
+      () async => httpClient.post(
+        uri,
+        headers: await _jsonHeaders(),
+        body: jsonEncode(request.toJson()),
+      ),
       (dynamic json) =>
           RecipeSearchResponse.fromJson(json as Map<String, dynamic>),
     );

@@ -16,6 +16,7 @@ import '../actions.dart';
 import '../presentation.dart';
 import 'meals_states.dart';
 import 'search_result_card.dart';
+import 'unchecked_diets_note.dart';
 
 class MealsSearchPanel extends ConsumerStatefulWidget {
   const MealsSearchPanel({super.key});
@@ -84,6 +85,7 @@ class _MealsSearchPanelState extends ConsumerState<MealsSearchPanel> {
           ],
         ),
         SizedBox(height: tokens.spacing.lg),
+        if (query.isNotEmpty) const UncheckedDietsNote(feature: 'Search'),
         Expanded(
           child: !aiAvailable
               ? const MealsSignedOutPanel()
@@ -132,8 +134,10 @@ class _SearchResults extends ConsumerWidget {
                     return MealsMessagePanel(
                       icon: Icons.search_off_rounded,
                       title: 'No recipes found',
-                      message:
-                          'No results for "$query". Try a different search.',
+                      message: response.hidden == 0
+                          ? 'No results for "$query". Try a different search.'
+                          : 'Nothing for "$query" fits your diet and food '
+                                'preferences. You can change them in Settings.',
                     );
                   }
                   return ListView.separated(

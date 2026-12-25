@@ -45,10 +45,14 @@ void main() {
 
   group('recipes', () {
     test(
-      'searchRecipes serialises query params and deserialises results',
+      'searchRecipes sends the household with the query and deserialises results',
       () async {
         when(
-          () => httpClient.get(any(), headers: any(named: 'headers')),
+          () => httpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
         ).thenAnswer(
           (_) async => jsonResponse({
             'results': [
@@ -62,23 +66,37 @@ void main() {
               },
             ],
             'total': 1,
+            'hidden': 3,
           }),
         );
 
-        final result = await client.searchRecipes(q: 'soup');
+        final result = await client.searchRecipes(
+          const RecipeSearchRequest(
+            q: 'soup',
+            dietaryFlags: ['vegetarian'],
+            profile: {
+              'disliked_ingredients': ['mushroom'],
+            },
+          ),
+        );
 
-        final requestUri =
-            verify(
-                  () => httpClient.get(
-                    captureAny(),
-                    headers: captureAny(named: 'headers'),
-                  ),
-                ).captured.first
-                as Uri;
-        expect(requestUri.path, '/recipes/search');
-        expect(requestUri.queryParameters['q'], 'soup');
+        final sent = verify(
+          () => httpClient.post(
+            captureAny(),
+            headers: any(named: 'headers'),
+            body: captureAny(named: 'body'),
+          ),
+        ).captured;
+        expect((sent.first as Uri).path, '/recipes/search');
+        expect(jsonDecode(sent.last as String), {
+          'q': 'soup',
+          'dietary_flags': ['vegetarian'],
+          'profile': {
+            'disliked_ingredients': ['mushroom'],
+          },
+        });
 
-        expect(result.total, 1);
+        expect((result.total, result.hidden), (1, 3));
         expect(result.results.single.externalId, 'r1');
         expect(result.results.single.dietaryFlags, ['vegan']);
       },
@@ -552,11 +570,17 @@ void main() {
         );
         final neverCompletes = Completer<http.Response>();
         when(
-          () => httpClient.get(any(), headers: any(named: 'headers')),
+          () => httpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
         ).thenAnswer((_) => neverCompletes.future);
 
         await expectLater(
-          timeoutClient.searchRecipes(),
+          timeoutClient.searchRecipes(
+            const RecipeSearchRequest(q: 'soup', dietaryFlags: []),
+          ),
           throwsA(isA<ApiTimeoutException>()),
         );
       },
@@ -564,13 +588,19 @@ void main() {
 
     test('a 401 response throws ApiAuthException', () async {
       when(
-        () => httpClient.get(any(), headers: any(named: 'headers')),
+        () => httpClient.post(
+          any(),
+          headers: any(named: 'headers'),
+          body: any(named: 'body'),
+        ),
       ).thenAnswer(
         (_) async => jsonResponse({'detail': 'Missing token'}, statusCode: 401),
       );
 
       await expectLater(
-        client.searchRecipes(),
+        client.searchRecipes(
+          const RecipeSearchRequest(q: 'soup', dietaryFlags: []),
+        ),
         throwsA(
           isA<ApiAuthException>()
               .having((e) => e.statusCode, 'statusCode', 401)
@@ -650,7 +680,11 @@ void main() {
     ]) {
       test('a 429 with Retry-After $header reports ${minutes}min', () async {
         when(
-          () => httpClient.get(any(), headers: any(named: 'headers')),
+          () => httpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
         ).thenAnswer(
           (_) async => http.Response(
             '{"detail":"AI request limit reached"}',
@@ -660,7 +694,9 @@ void main() {
         );
 
         await expectLater(
-          client.searchRecipes(),
+          client.searchRecipes(
+            const RecipeSearchRequest(q: 'soup', dietaryFlags: []),
+          ),
           throwsA(
             isA<ApiRateLimitException>().having(
               (e) => e.retryAfterMinutes,
@@ -676,11 +712,17 @@ void main() {
       'a malformed body throws ApiParseException rather than crashing',
       () async {
         when(
-          () => httpClient.get(any(), headers: any(named: 'headers')),
+          () => httpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
         ).thenAnswer((_) async => http.Response('not valid json', 200));
 
         await expectLater(
-          client.searchRecipes(),
+          client.searchRecipes(
+            const RecipeSearchRequest(q: 'soup', dietaryFlags: []),
+          ),
           throwsA(isA<ApiParseException>()),
         );
       },
@@ -750,11 +792,17 @@ void main() {
 
     test('a transport failure throws ApiNetworkException', () async {
       when(
-        () => httpClient.get(any(), headers: any(named: 'headers')),
+        () => httpClient.post(
+          any(),
+          headers: any(named: 'headers'),
+          body: any(named: 'body'),
+        ),
       ).thenThrow(Exception('Connection refused'));
 
       await expectLater(
-        client.searchRecipes(),
+        client.searchRecipes(
+          const RecipeSearchRequest(q: 'soup', dietaryFlags: []),
+        ),
         throwsA(isA<ApiNetworkException>()),
       );
     });
