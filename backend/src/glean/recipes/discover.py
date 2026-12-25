@@ -151,6 +151,7 @@ class _Taste:
     liked_proteins: Mapping[MainProtein, float]
     recent_cuisines: frozenset[Cuisine]
     recent_proteins: frozenset[MainProtein]
+    has_cooked: bool
     # The recipe of the latest thumbs up, None without one.
     latest_liked: RecipeSummary | None
     latest_liked_kind: RecipeAttributes
@@ -317,6 +318,7 @@ def _taste(
         liked_proteins=liked_proteins,
         recent_cuisines=frozenset(kind.cuisine for kind in recent),
         recent_proteins=frozenset(kind.main_protein for kind in recent),
+        has_cooked=bool(rows),
         latest_liked=by_id[liked[0][1]] if liked else None,
         latest_liked_kind=attributes.get(liked[0][1], RecipeAttributes()) if liked else RecipeAttributes(),
     )
@@ -350,9 +352,9 @@ def _like_latest(summary: RecipeSummary, kind: RecipeAttributes, taste: _Taste) 
 def _not_had(kind: RecipeAttributes, taste: _Taste) -> str | None:
     """The cuisine or protein of this recipe the household has not cooked in six weeks, or None.
 
-    With nothing recognisable cooked at all there is no "in a while", so the category stays empty.
+    A household that has cooked nothing at all has no "in a while", so the category stays empty for it.
     """
-    if not (taste.recent_cuisines or taste.recent_proteins):
+    if not taste.has_cooked:
         return None
     if kind.cuisine not in _NO_CUISINE and kind.cuisine not in taste.recent_cuisines:
         return _label(kind.cuisine)
