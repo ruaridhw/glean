@@ -21,7 +21,7 @@ Future<File> _fixtureFile(int version) async {
   return file;
 }
 
-/// The schema a database file holds, in the shape `schema_v8_snapshot.sql` is written: every object's `sql` as
+/// The schema a database file holds, in the shape `schema_v9_snapshot.sql` is written: every object's `sql` as
 /// SQLite stores it, ordered by type then name.
 String _schemaOf(Database raw) {
   final rows = raw.select(
@@ -126,7 +126,7 @@ void main() {
       // stops a fixture for a version no build wrote from passing as a real upgrade.
       expect(
         _schemaOf(after),
-        File('test/data/fixtures/schema_v8_snapshot.sql').readAsStringSync(),
+        File('test/data/fixtures/schema_v9_snapshot.sql').readAsStringSync(),
         reason: 'the upgrade lands on the schema the snapshot pins',
       );
     });
