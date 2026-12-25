@@ -9,6 +9,7 @@ import 'package:drift/drift.dart';
 
 import 'seed/ingredient_groups.dart';
 import 'models/store_section.dart';
+import 'models/unit_sizes.dart';
 import 'seed/taxonomy.dart';
 import 'tables.dart';
 
@@ -46,7 +47,7 @@ class GleanDatabase extends _$GleanDatabase {
   GleanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration {
@@ -110,6 +111,9 @@ class GleanDatabase extends _$GleanDatabase {
           if (from < 10) {
             await _addPieceWeights(m);
           }
+          if (from < 11) {
+            await _addUnitSizes(m);
+          }
         });
       },
       beforeOpen: (details) async {
@@ -148,6 +152,22 @@ class GleanDatabase extends _$GleanDatabase {
     );
   }
 
+  // The household's own unit sizes, additive only. A file older than v5 has just had `ingredient_overrides` created
+  // in its current shape, so each column is added only where it is missing.
+  Future<void> _addUnitSizes(Migrator m) async {
+    for (final (table, column) in <(TableInfo, GeneratedColumn<Object>)>[
+      (ingredients, ingredients.unitSizes),
+      (ingredientOverrides, ingredientOverrides.unitSizes),
+    ]) {
+      final columns = await customSelect(
+        'PRAGMA table_info(${table.actualTableName})',
+      ).get();
+      if (!columns.any((c) => c.read<String>('name') == column.name)) {
+        await m.addColumn(table, column);
+      }
+    }
+  }
+
   // A file older than v4 has just had `catalogue_items` created in its current shape, which already has [column].
   Future<void> _addCatalogueItemColumn(
     Migrator m,
@@ -184,6 +204,7 @@ class GleanDatabase extends _$GleanDatabase {
             ingredients.groupId,
             ingredients.catalogueItemId,
             ingredients.form,
+            ingredients.unitSizes,
           ],
         ),
       );
@@ -236,10 +257,19 @@ class GleanDatabase extends _$GleanDatabase {
         final choice = _storeSectionLabel(ingredient.storeSection);
         final bool moved =
             choice != null && await _moveSectionChoice(itemId, choice);
+        final sizes = ingredient.unitSizes;
+        if (sizes != null) {
+          await saveOverrideSizes(
+            itemId,
+            HouseholdSizes.decode(sizes),
+            keep: true,
+          );
+        }
         await (update(
           ingredients,
         )..where((t) => t.id.equals(ingredient.id))).write(
           IngredientsCompanion(
+            unitSizes: const Value(null),
             catalogueItemId: Value(itemId),
             storeSection: moved ? const Value(null) : const Value.absent(),
           ),
@@ -333,6 +363,27 @@ class GleanDatabase extends _$GleanDatabase {
       return true;
     }
     return existing.section == label;
+  }
+
+  /// Adds [sizes] to the override of the catalogue item [itemId]. What the override already says for a unit is
+  /// replaced, or left standing where [keep] is set.
+  Future<void> saveOverrideSizes(
+    String itemId,
+    HouseholdSizes sizes, {
+    bool keep = false,
+  }) async {
+    final existing = await (select(
+      ingredientOverrides,
+    )..where((t) => t.itemId.equals(itemId))).getSingleOrNull();
+    final held = HouseholdSizes.decode(existing?.unitSizes);
+    final merged = Value((keep ? held.over(sizes) : sizes.over(held)).encode());
+    await into(ingredientOverrides).insert(
+      IngredientOverridesCompanion.insert(itemId: itemId, unitSizes: merged),
+      onConflict: DoUpdate(
+        (_) => IngredientOverridesCompanion(unitSizes: merged),
+        target: [ingredientOverrides.itemId],
+      ),
+    );
   }
 
   /// Follows a merged item to the item that survives; a cycle stops at the first id seen twice.

@@ -11,13 +11,14 @@ import 'package:glean/api/providers/api_providers.dart';
 import 'package:glean/data/providers/database_providers.dart';
 import 'package:glean/data/providers/repository_providers.dart';
 import 'package:glean/data/repositories/pantry_repository.dart'
-    show PantryItemInput, PantryUnitMismatchException;
+    show PantryItemInput, PantryUnitMismatchException, SizeAnswer, SizeQuestion;
 import 'package:glean/data/repositories/shopping_repository.dart';
 import 'package:glean/design_system/design_system.dart';
 import 'package:glean/router/app_routes.dart';
 import 'package:glean/router/intake_params.dart';
 import 'package:go_router/go_router.dart';
 
+import '../pantry/widgets/size_sheet.dart';
 import 'review_row.dart';
 import 'widgets/review_items_list.dart';
 
@@ -33,6 +34,8 @@ class ReviewScreen extends ConsumerStatefulWidget {
 class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   late List<ReviewRow> _rows;
   bool _saving = false;
+  // True while the sizes are being asked for, so a second tap cannot ask twice.
+  bool _asking = false;
   bool _reparsing = false;
   late List<String> _questions;
   final Map<String, String> _answers = {};
@@ -84,6 +87,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   bool get _canConfirm =>
       !_saving &&
+      !_asking &&
       !_reparsing &&
       _activeRows.isNotEmpty &&
       _activeRows.every(_rowIsValid);
@@ -148,19 +152,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   Future<void> _confirm() async {
     if (!_canConfirm) return;
     ref.read(hapticsProvider).mediumImpact();
-    setState(() => _saving = true);
 
     final String userId = ref.read(currentUserIdProvider);
     final List<ReviewRow> accepted = _activeRows;
+    List<SizeAnswer>? sizes = const <SizeAnswer>[];
+    if (_isPantry) {
+      _asking = true;
+      sizes = await _askSizes(userId, accepted);
+      _asking = false;
+      if (!mounted || sizes == null) return;
+    }
+    setState(() => _saving = true);
     if (widget.args.fromCheckedItems) {
-      await _confirmCheckout(userId, accepted);
+      await _confirmCheckout(userId, accepted, sizes);
       return;
     }
     try {
       if (_isPantry) {
         await ref
             .read(gleanDatabaseProvider)
-            .transaction(() => _confirmPantry(userId, accepted));
+            .transaction(() => _confirmPantry(userId, accepted, sizes!));
       } else {
         await _confirmShop(userId, accepted);
       }
@@ -188,9 +199,38 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     );
   }
 
+  /// Null when the sheet was closed, or what needs asking could not be worked out: either way nothing is saved.
+  Future<List<SizeAnswer>?> _askSizes(
+    String userId,
+    List<ReviewRow> accepted,
+  ) async {
+    try {
+      final List<SizeQuestion> questions = await ref
+          .read(pantryRepositoryProvider)
+          .sizeQuestions(userId: userId, items: _pantryInputs(accepted));
+      if (!mounted) return null;
+      return await SizeSheet.ask(
+        context,
+        questions,
+        actionLabel: 'Add ${_count(accepted.length)}',
+      );
+    } catch (_) {
+      if (mounted) {
+        GleanSnackBar.show(context, 'Could not save. Please try again.');
+      }
+      return null;
+    }
+  }
+
+  static String _count(int n) => '$n item${n == 1 ? '' : 's'}';
+
   /// "Done shopping": adds the rows to the pantry and clears the checked Shopping items they came from in one
   /// transaction, then offers one Undo that reverses both.
-  Future<void> _confirmCheckout(String userId, List<ReviewRow> accepted) async {
+  Future<void> _confirmCheckout(
+    String userId,
+    List<ReviewRow> accepted,
+    List<SizeAnswer> sizes,
+  ) async {
     final pantry = ref.read(pantryRepositoryProvider);
     final shopping = ref.read(shoppingRepositoryProvider);
     final db = ref.read(gleanDatabaseProvider);
@@ -201,6 +241,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         final receipt = await pantry.addItemsWithReceipt(
           userId: userId,
           items: _pantryInputs(accepted),
+          sizes: sizes,
         );
         final cleared = await shopping.deleteRowsWithSnapshot(
           userId: userId,
@@ -237,16 +278,21 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             unit: row.unitController.text.trim(),
             groupId: row.groupId,
             unitPrice: row.unitPrice,
+            fromReceipt: widget.args.fromReceipt,
           ),
       ];
 
   /// One transaction via `PantryRepository.addItems`: a failure partway persists nothing, so a retry can't double
   /// quantities. The shopping list is only touched when this pantry review was reached via Shop's "scan receipt"
   /// (`returnToShop`), and then only the ingredients this batch resolved are checked off.
-  Future<void> _confirmPantry(String userId, List<ReviewRow> accepted) async {
+  Future<void> _confirmPantry(
+    String userId,
+    List<ReviewRow> accepted,
+    List<SizeAnswer> sizes,
+  ) async {
     final List<int> ingredientIds = await ref
         .read(pantryRepositoryProvider)
-        .addItems(userId: userId, items: _pantryInputs(accepted));
+        .addItems(userId: userId, items: _pantryInputs(accepted), sizes: sizes);
 
     if (widget.args.returnToShop) {
       await ref

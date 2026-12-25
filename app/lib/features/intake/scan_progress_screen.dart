@@ -79,6 +79,7 @@ class _ScanProgressScreenState extends ConsumerState<ScanProgressScreen> {
         destination: ReviewDestination.pantry,
         items: items,
         returnToShop: widget.args.returnToShop,
+        fromReceipt: true,
       ),
     );
   }

@@ -710,6 +710,17 @@ class $IngredientsTable extends Ingredients
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _unitSizesMeta = const VerificationMeta(
+    'unitSizes',
+  );
+  @override
+  late final GeneratedColumn<String> unitSizes = GeneratedColumn<String>(
+    'unit_sizes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -721,6 +732,7 @@ class $IngredientsTable extends Ingredients
     canonicalUnit,
     isStaple,
     storeSection,
+    unitSizes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -799,6 +811,12 @@ class $IngredientsTable extends Ingredients
         ),
       );
     }
+    if (data.containsKey('unit_sizes')) {
+      context.handle(
+        _unitSizesMeta,
+        unitSizes.isAcceptableOrUnknown(data['unit_sizes']!, _unitSizesMeta),
+      );
+    }
     return context;
   }
 
@@ -844,6 +862,10 @@ class $IngredientsTable extends Ingredients
         DriftSqlType.string,
         data['${effectivePrefix}store_section'],
       ),
+      unitSizes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_sizes'],
+      ),
     );
   }
 
@@ -863,6 +885,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
   final String? canonicalUnit;
   final bool isStaple;
   final String? storeSection;
+  final String? unitSizes;
   const Ingredient({
     required this.id,
     required this.canonicalName,
@@ -873,6 +896,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
     this.canonicalUnit,
     required this.isStaple,
     this.storeSection,
+    this.unitSizes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -898,6 +922,9 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
     if (!nullToAbsent || storeSection != null) {
       map['store_section'] = Variable<String>(storeSection);
     }
+    if (!nullToAbsent || unitSizes != null) {
+      map['unit_sizes'] = Variable<String>(unitSizes);
+    }
     return map;
   }
 
@@ -922,6 +949,9 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
       storeSection: storeSection == null && nullToAbsent
           ? const Value.absent()
           : Value(storeSection),
+      unitSizes: unitSizes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unitSizes),
     );
   }
 
@@ -940,6 +970,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
       canonicalUnit: serializer.fromJson<String?>(json['canonicalUnit']),
       isStaple: serializer.fromJson<bool>(json['isStaple']),
       storeSection: serializer.fromJson<String?>(json['storeSection']),
+      unitSizes: serializer.fromJson<String?>(json['unitSizes']),
     );
   }
   @override
@@ -955,6 +986,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
       'canonicalUnit': serializer.toJson<String?>(canonicalUnit),
       'isStaple': serializer.toJson<bool>(isStaple),
       'storeSection': serializer.toJson<String?>(storeSection),
+      'unitSizes': serializer.toJson<String?>(unitSizes),
     };
   }
 
@@ -968,6 +1000,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
     Value<String?> canonicalUnit = const Value.absent(),
     bool? isStaple,
     Value<String?> storeSection = const Value.absent(),
+    Value<String?> unitSizes = const Value.absent(),
   }) => Ingredient(
     id: id ?? this.id,
     canonicalName: canonicalName ?? this.canonicalName,
@@ -982,6 +1015,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
         : this.canonicalUnit,
     isStaple: isStaple ?? this.isStaple,
     storeSection: storeSection.present ? storeSection.value : this.storeSection,
+    unitSizes: unitSizes.present ? unitSizes.value : this.unitSizes,
   );
   Ingredient copyWithCompanion(IngredientsCompanion data) {
     return Ingredient(
@@ -1002,6 +1036,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
       storeSection: data.storeSection.present
           ? data.storeSection.value
           : this.storeSection,
+      unitSizes: data.unitSizes.present ? data.unitSizes.value : this.unitSizes,
     );
   }
 
@@ -1016,7 +1051,8 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
           ..write('form: $form, ')
           ..write('canonicalUnit: $canonicalUnit, ')
           ..write('isStaple: $isStaple, ')
-          ..write('storeSection: $storeSection')
+          ..write('storeSection: $storeSection, ')
+          ..write('unitSizes: $unitSizes')
           ..write(')'))
         .toString();
   }
@@ -1032,6 +1068,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
     canonicalUnit,
     isStaple,
     storeSection,
+    unitSizes,
   );
   @override
   bool operator ==(Object other) =>
@@ -1045,7 +1082,8 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
           other.form == this.form &&
           other.canonicalUnit == this.canonicalUnit &&
           other.isStaple == this.isStaple &&
-          other.storeSection == this.storeSection);
+          other.storeSection == this.storeSection &&
+          other.unitSizes == this.unitSizes);
 }
 
 class IngredientsCompanion extends UpdateCompanion<Ingredient> {
@@ -1058,6 +1096,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
   final Value<String?> canonicalUnit;
   final Value<bool> isStaple;
   final Value<String?> storeSection;
+  final Value<String?> unitSizes;
   const IngredientsCompanion({
     this.id = const Value.absent(),
     this.canonicalName = const Value.absent(),
@@ -1068,6 +1107,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     this.canonicalUnit = const Value.absent(),
     this.isStaple = const Value.absent(),
     this.storeSection = const Value.absent(),
+    this.unitSizes = const Value.absent(),
   });
   IngredientsCompanion.insert({
     this.id = const Value.absent(),
@@ -1079,6 +1119,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     this.canonicalUnit = const Value.absent(),
     this.isStaple = const Value.absent(),
     this.storeSection = const Value.absent(),
+    this.unitSizes = const Value.absent(),
   }) : canonicalName = Value(canonicalName);
   static Insertable<Ingredient> custom({
     Expression<int>? id,
@@ -1090,6 +1131,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     Expression<String>? canonicalUnit,
     Expression<bool>? isStaple,
     Expression<String>? storeSection,
+    Expression<String>? unitSizes,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1101,6 +1143,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
       if (canonicalUnit != null) 'canonical_unit': canonicalUnit,
       if (isStaple != null) 'is_staple': isStaple,
       if (storeSection != null) 'store_section': storeSection,
+      if (unitSizes != null) 'unit_sizes': unitSizes,
     });
   }
 
@@ -1114,6 +1157,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     Value<String?>? canonicalUnit,
     Value<bool>? isStaple,
     Value<String?>? storeSection,
+    Value<String?>? unitSizes,
   }) {
     return IngredientsCompanion(
       id: id ?? this.id,
@@ -1125,6 +1169,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
       canonicalUnit: canonicalUnit ?? this.canonicalUnit,
       isStaple: isStaple ?? this.isStaple,
       storeSection: storeSection ?? this.storeSection,
+      unitSizes: unitSizes ?? this.unitSizes,
     );
   }
 
@@ -1158,6 +1203,9 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     if (storeSection.present) {
       map['store_section'] = Variable<String>(storeSection.value);
     }
+    if (unitSizes.present) {
+      map['unit_sizes'] = Variable<String>(unitSizes.value);
+    }
     return map;
   }
 
@@ -1172,7 +1220,8 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
           ..write('form: $form, ')
           ..write('canonicalUnit: $canonicalUnit, ')
           ..write('isStaple: $isStaple, ')
-          ..write('storeSection: $storeSection')
+          ..write('storeSection: $storeSection, ')
+          ..write('unitSizes: $unitSizes')
           ..write(')'))
         .toString();
   }
@@ -7619,6 +7668,17 @@ class $IngredientOverridesTable extends IngredientOverrides
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _unitSizesMeta = const VerificationMeta(
+    'unitSizes',
+  );
+  @override
+  late final GeneratedColumn<String> unitSizes = GeneratedColumn<String>(
+    'unit_sizes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     itemId,
@@ -7627,6 +7687,7 @@ class $IngredientOverridesTable extends IngredientOverrides
     unopenedShelfLifeDays,
     onceOpenedShelfLifeDays,
     section,
+    unitSizes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7687,6 +7748,12 @@ class $IngredientOverridesTable extends IngredientOverrides
         section.isAcceptableOrUnknown(data['section']!, _sectionMeta),
       );
     }
+    if (data.containsKey('unit_sizes')) {
+      context.handle(
+        _unitSizesMeta,
+        unitSizes.isAcceptableOrUnknown(data['unit_sizes']!, _unitSizesMeta),
+      );
+    }
     return context;
   }
 
@@ -7720,6 +7787,10 @@ class $IngredientOverridesTable extends IngredientOverrides
         DriftSqlType.string,
         data['${effectivePrefix}section'],
       ),
+      unitSizes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_sizes'],
+      ),
     );
   }
 
@@ -7737,6 +7808,9 @@ class IngredientOverride extends DataClass
   final int? unopenedShelfLifeDays;
   final int? onceOpenedShelfLifeDays;
   final String? section;
+
+  /// What the household said one of a unit comes to (`HouseholdSizes` JSON); wins over the catalogue's weights.
+  final String? unitSizes;
   const IngredientOverride({
     required this.itemId,
     this.trackingMode,
@@ -7744,6 +7818,7 @@ class IngredientOverride extends DataClass
     this.unopenedShelfLifeDays,
     this.onceOpenedShelfLifeDays,
     this.section,
+    this.unitSizes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7766,6 +7841,9 @@ class IngredientOverride extends DataClass
     if (!nullToAbsent || section != null) {
       map['section'] = Variable<String>(section);
     }
+    if (!nullToAbsent || unitSizes != null) {
+      map['unit_sizes'] = Variable<String>(unitSizes);
+    }
     return map;
   }
 
@@ -7787,6 +7865,9 @@ class IngredientOverride extends DataClass
       section: section == null && nullToAbsent
           ? const Value.absent()
           : Value(section),
+      unitSizes: unitSizes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unitSizes),
     );
   }
 
@@ -7806,6 +7887,7 @@ class IngredientOverride extends DataClass
         json['onceOpenedShelfLifeDays'],
       ),
       section: serializer.fromJson<String?>(json['section']),
+      unitSizes: serializer.fromJson<String?>(json['unitSizes']),
     );
   }
   @override
@@ -7820,6 +7902,7 @@ class IngredientOverride extends DataClass
         onceOpenedShelfLifeDays,
       ),
       'section': serializer.toJson<String?>(section),
+      'unitSizes': serializer.toJson<String?>(unitSizes),
     };
   }
 
@@ -7830,6 +7913,7 @@ class IngredientOverride extends DataClass
     Value<int?> unopenedShelfLifeDays = const Value.absent(),
     Value<int?> onceOpenedShelfLifeDays = const Value.absent(),
     Value<String?> section = const Value.absent(),
+    Value<String?> unitSizes = const Value.absent(),
   }) => IngredientOverride(
     itemId: itemId ?? this.itemId,
     trackingMode: trackingMode.present ? trackingMode.value : this.trackingMode,
@@ -7841,6 +7925,7 @@ class IngredientOverride extends DataClass
         ? onceOpenedShelfLifeDays.value
         : this.onceOpenedShelfLifeDays,
     section: section.present ? section.value : this.section,
+    unitSizes: unitSizes.present ? unitSizes.value : this.unitSizes,
   );
   IngredientOverride copyWithCompanion(IngredientOverridesCompanion data) {
     return IngredientOverride(
@@ -7856,6 +7941,7 @@ class IngredientOverride extends DataClass
           ? data.onceOpenedShelfLifeDays.value
           : this.onceOpenedShelfLifeDays,
       section: data.section.present ? data.section.value : this.section,
+      unitSizes: data.unitSizes.present ? data.unitSizes.value : this.unitSizes,
     );
   }
 
@@ -7867,7 +7953,8 @@ class IngredientOverride extends DataClass
           ..write('stockUnit: $stockUnit, ')
           ..write('unopenedShelfLifeDays: $unopenedShelfLifeDays, ')
           ..write('onceOpenedShelfLifeDays: $onceOpenedShelfLifeDays, ')
-          ..write('section: $section')
+          ..write('section: $section, ')
+          ..write('unitSizes: $unitSizes')
           ..write(')'))
         .toString();
   }
@@ -7880,6 +7967,7 @@ class IngredientOverride extends DataClass
     unopenedShelfLifeDays,
     onceOpenedShelfLifeDays,
     section,
+    unitSizes,
   );
   @override
   bool operator ==(Object other) =>
@@ -7890,7 +7978,8 @@ class IngredientOverride extends DataClass
           other.stockUnit == this.stockUnit &&
           other.unopenedShelfLifeDays == this.unopenedShelfLifeDays &&
           other.onceOpenedShelfLifeDays == this.onceOpenedShelfLifeDays &&
-          other.section == this.section);
+          other.section == this.section &&
+          other.unitSizes == this.unitSizes);
 }
 
 class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
@@ -7900,6 +7989,7 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
   final Value<int?> unopenedShelfLifeDays;
   final Value<int?> onceOpenedShelfLifeDays;
   final Value<String?> section;
+  final Value<String?> unitSizes;
   final Value<int> rowid;
   const IngredientOverridesCompanion({
     this.itemId = const Value.absent(),
@@ -7908,6 +7998,7 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
     this.unopenedShelfLifeDays = const Value.absent(),
     this.onceOpenedShelfLifeDays = const Value.absent(),
     this.section = const Value.absent(),
+    this.unitSizes = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   IngredientOverridesCompanion.insert({
@@ -7917,6 +8008,7 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
     this.unopenedShelfLifeDays = const Value.absent(),
     this.onceOpenedShelfLifeDays = const Value.absent(),
     this.section = const Value.absent(),
+    this.unitSizes = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : itemId = Value(itemId);
   static Insertable<IngredientOverride> custom({
@@ -7926,6 +8018,7 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
     Expression<int>? unopenedShelfLifeDays,
     Expression<int>? onceOpenedShelfLifeDays,
     Expression<String>? section,
+    Expression<String>? unitSizes,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7937,6 +8030,7 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
       if (onceOpenedShelfLifeDays != null)
         'once_opened_shelf_life_days': onceOpenedShelfLifeDays,
       if (section != null) 'section': section,
+      if (unitSizes != null) 'unit_sizes': unitSizes,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7948,6 +8042,7 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
     Value<int?>? unopenedShelfLifeDays,
     Value<int?>? onceOpenedShelfLifeDays,
     Value<String?>? section,
+    Value<String?>? unitSizes,
     Value<int>? rowid,
   }) {
     return IngredientOverridesCompanion(
@@ -7959,6 +8054,7 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
       onceOpenedShelfLifeDays:
           onceOpenedShelfLifeDays ?? this.onceOpenedShelfLifeDays,
       section: section ?? this.section,
+      unitSizes: unitSizes ?? this.unitSizes,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7988,6 +8084,9 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
     if (section.present) {
       map['section'] = Variable<String>(section.value);
     }
+    if (unitSizes.present) {
+      map['unit_sizes'] = Variable<String>(unitSizes.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -8003,6 +8102,7 @@ class IngredientOverridesCompanion extends UpdateCompanion<IngredientOverride> {
           ..write('unopenedShelfLifeDays: $unopenedShelfLifeDays, ')
           ..write('onceOpenedShelfLifeDays: $onceOpenedShelfLifeDays, ')
           ..write('section: $section, ')
+          ..write('unitSizes: $unitSizes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9013,6 +9113,7 @@ typedef $$IngredientsTableCreateCompanionBuilder =
       Value<String?> canonicalUnit,
       Value<bool> isStaple,
       Value<String?> storeSection,
+      Value<String?> unitSizes,
     });
 typedef $$IngredientsTableUpdateCompanionBuilder =
     IngredientsCompanion Function({
@@ -9025,6 +9126,7 @@ typedef $$IngredientsTableUpdateCompanionBuilder =
       Value<String?> canonicalUnit,
       Value<bool> isStaple,
       Value<String?> storeSection,
+      Value<String?> unitSizes,
     });
 
 final class $$IngredientsTableReferences
@@ -9177,6 +9279,11 @@ class $$IngredientsTableFilterComposer
 
   ColumnFilters<String> get storeSection => $composableBuilder(
     column: $table.storeSection,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitSizes => $composableBuilder(
+    column: $table.unitSizes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9353,6 +9460,11 @@ class $$IngredientsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get unitSizes => $composableBuilder(
+    column: $table.unitSizes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$IngredientGroupsTableOrderingComposer get groupId {
     final $$IngredientGroupsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9417,6 +9529,9 @@ class $$IngredientsTableAnnotationComposer
     column: $table.storeSection,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get unitSizes =>
+      $composableBuilder(column: $table.unitSizes, builder: (column) => column);
 
   $$IngredientGroupsTableAnnotationComposer get groupId {
     final $$IngredientGroupsTableAnnotationComposer composer = $composerBuilder(
@@ -9588,6 +9703,7 @@ class $$IngredientsTableTableManager
                 Value<String?> canonicalUnit = const Value.absent(),
                 Value<bool> isStaple = const Value.absent(),
                 Value<String?> storeSection = const Value.absent(),
+                Value<String?> unitSizes = const Value.absent(),
               }) => IngredientsCompanion(
                 id: id,
                 canonicalName: canonicalName,
@@ -9598,6 +9714,7 @@ class $$IngredientsTableTableManager
                 canonicalUnit: canonicalUnit,
                 isStaple: isStaple,
                 storeSection: storeSection,
+                unitSizes: unitSizes,
               ),
           createCompanionCallback:
               ({
@@ -9610,6 +9727,7 @@ class $$IngredientsTableTableManager
                 Value<String?> canonicalUnit = const Value.absent(),
                 Value<bool> isStaple = const Value.absent(),
                 Value<String?> storeSection = const Value.absent(),
+                Value<String?> unitSizes = const Value.absent(),
               }) => IngredientsCompanion.insert(
                 id: id,
                 canonicalName: canonicalName,
@@ -9620,6 +9738,7 @@ class $$IngredientsTableTableManager
                 canonicalUnit: canonicalUnit,
                 isStaple: isStaple,
                 storeSection: storeSection,
+                unitSizes: unitSizes,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -14732,6 +14851,7 @@ typedef $$IngredientOverridesTableCreateCompanionBuilder =
       Value<int?> unopenedShelfLifeDays,
       Value<int?> onceOpenedShelfLifeDays,
       Value<String?> section,
+      Value<String?> unitSizes,
       Value<int> rowid,
     });
 typedef $$IngredientOverridesTableUpdateCompanionBuilder =
@@ -14742,6 +14862,7 @@ typedef $$IngredientOverridesTableUpdateCompanionBuilder =
       Value<int?> unopenedShelfLifeDays,
       Value<int?> onceOpenedShelfLifeDays,
       Value<String?> section,
+      Value<String?> unitSizes,
       Value<int> rowid,
     });
 
@@ -14781,6 +14902,11 @@ class $$IngredientOverridesTableFilterComposer
 
   ColumnFilters<String> get section => $composableBuilder(
     column: $table.section,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitSizes => $composableBuilder(
+    column: $table.unitSizes,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -14823,6 +14949,11 @@ class $$IngredientOverridesTableOrderingComposer
     column: $table.section,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get unitSizes => $composableBuilder(
+    column: $table.unitSizes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$IngredientOverridesTableAnnotationComposer
@@ -14857,6 +14988,9 @@ class $$IngredientOverridesTableAnnotationComposer
 
   GeneratedColumn<String> get section =>
       $composableBuilder(column: $table.section, builder: (column) => column);
+
+  GeneratedColumn<String> get unitSizes =>
+      $composableBuilder(column: $table.unitSizes, builder: (column) => column);
 }
 
 class $$IngredientOverridesTableTableManager
@@ -14908,6 +15042,7 @@ class $$IngredientOverridesTableTableManager
                 Value<int?> unopenedShelfLifeDays = const Value.absent(),
                 Value<int?> onceOpenedShelfLifeDays = const Value.absent(),
                 Value<String?> section = const Value.absent(),
+                Value<String?> unitSizes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => IngredientOverridesCompanion(
                 itemId: itemId,
@@ -14916,6 +15051,7 @@ class $$IngredientOverridesTableTableManager
                 unopenedShelfLifeDays: unopenedShelfLifeDays,
                 onceOpenedShelfLifeDays: onceOpenedShelfLifeDays,
                 section: section,
+                unitSizes: unitSizes,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14926,6 +15062,7 @@ class $$IngredientOverridesTableTableManager
                 Value<int?> unopenedShelfLifeDays = const Value.absent(),
                 Value<int?> onceOpenedShelfLifeDays = const Value.absent(),
                 Value<String?> section = const Value.absent(),
+                Value<String?> unitSizes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => IngredientOverridesCompanion.insert(
                 itemId: itemId,
@@ -14934,6 +15071,7 @@ class $$IngredientOverridesTableTableManager
                 unopenedShelfLifeDays: unopenedShelfLifeDays,
                 onceOpenedShelfLifeDays: onceOpenedShelfLifeDays,
                 section: section,
+                unitSizes: unitSizes,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

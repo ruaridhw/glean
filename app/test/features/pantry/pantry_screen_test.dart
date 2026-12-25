@@ -220,7 +220,7 @@ void main() {
         userId: 'test-user',
         name: 'onion',
         quantity: 3,
-        unit: 'unit',
+        unit: 'g',
         groupId: 'onions_and_garlic',
         now: DateTime(2026, 1, 1),
       );

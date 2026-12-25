@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../api/models/catalogue.dart';
 import '../database.dart';
 import '../models/effective_ingredient.dart';
+import '../models/unit_sizes.dart';
 
 /// The synced copy of the backend catalogue. Everything here is shared reference data, not household data, so
 /// nothing is user-scoped.
@@ -78,6 +79,56 @@ class CatalogueRepository {
     final String? itemId = ingredient.catalogueItemId;
     return itemId == null ? null : effectiveIngredient(itemId);
   }
+
+  /// What one of each sized unit of [ingredient] comes to for this household: what it said, else what its catalogue
+  /// item says one piece weighs.
+  Future<UnitSizes> unitSizes(Ingredient ingredient) async {
+    final item = await effectiveFor(ingredient);
+    final amountUnit = item?.amountUnit;
+    return {
+      if (item != null && amountUnit != null)
+        for (final MapEntry(:key, :value) in item.stockAmountPerUnit.entries)
+          key: (amount: value, unit: amountUnit),
+      ...(await householdSizes(ingredient)).sizes,
+    };
+  }
+
+  /// What the household has said about [ingredient]'s units: its item's overrides, then what is still held on the
+  /// ingredient itself.
+  Future<HouseholdSizes> householdSizes(Ingredient ingredient) async {
+    var sizes = const HouseholdSizes();
+    final String? itemId = ingredient.catalogueItemId;
+    if (itemId != null) {
+      for (final o in await _overridesFor(await _survivingId(itemId))) {
+        sizes = sizes.over(HouseholdSizes.decode(o.unitSizes));
+      }
+    }
+    return sizes.over(HouseholdSizes.decode(ingredient.unitSizes));
+  }
+
+  /// Remembers [sizes] for [ingredient]: in its catalogue item's override, or on the ingredient until it has one.
+  Future<void> saveHouseholdSizes(
+    Ingredient ingredient,
+    HouseholdSizes sizes,
+  ) => _db.transaction(() async {
+    final String? itemId = ingredient.catalogueItemId;
+    if (itemId != null) {
+      await _db.saveOverrideSizes(await _survivingId(itemId), sizes);
+      return;
+    }
+    final row = await (_db.select(
+      _db.ingredients,
+    )..where((t) => t.id.equals(ingredient.id))).getSingle();
+    await (_db.update(
+      _db.ingredients,
+    )..where((t) => t.id.equals(ingredient.id))).write(
+      IngredientsCompanion(
+        unitSizes: Value(
+          sizes.over(HouseholdSizes.decode(row.unitSizes)).encode(),
+        ),
+      ),
+    );
+  });
 
   /// How [ingredient] is tracked in this household: `counted`, `presence` or `perishable`. Its catalogue item
   /// decides, household override included, else its ingredient group; an ingredient with neither is counted.
