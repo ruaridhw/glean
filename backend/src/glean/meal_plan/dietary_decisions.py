@@ -86,6 +86,13 @@ REVIEWED_EXCLUSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "rec_d54d23acde67c284",  # Sticky Harissa Carrot Salad: sprinkled with flaked almonds
                 "rec_6ce9d858676978e2",  # Egg & Cress Sandwich: "your pesto", with no recipe for it
                 "rec_d54db02c95d2dbc9",  # Everything Salmon Hummus Bowl: uses a separate green pesto recipe
+                "rec_d6189b320c9c549e",  # Everything Salmon Pesto Sandwich: the same green pesto recipe
+                # These start from "Spicy Lamb Meatball Traybake", whose meatballs hold pine nuts, and do not list it.
+                "rec_722ea20124b8905f",  # Spicy Lamb Linguine
+                "rec_7d145d802a3d01ed",  # Lamb & Chickpeas With Celery Apple Salad
+                "rec_bd217ed34e0a988e",  # Brothy Orzo & Meatballs
+                "rec_de6be16ec7785726",  # Mezze Meatball Hummus Bowl
+                "rec_f4155aa3b9f9c779",  # Spicy Lamb Meatballs & Chickpeas With Tahini Drizzle
             }
         ),
     }
