@@ -2,22 +2,18 @@
 /// import-from-URL affordance.
 library;
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:glean/api/models/recipes.dart';
 import 'package:glean/api/providers/recipe_providers.dart';
 import 'package:glean/auth/auth_controller.dart'
     show aiFeaturesAvailableProvider;
-import 'package:glean/data/providers/database_providers.dart';
-import 'package:glean/data/providers/repository_providers.dart';
 import 'package:glean/design_system/design_system.dart';
 import 'package:glean/router/app_routes.dart';
 import 'package:go_router/go_router.dart';
 
+import '../actions.dart';
 import '../presentation.dart';
-import '../recipe_preview_screen.dart';
 import 'meals_states.dart';
 import 'search_result_card.dart';
 
@@ -90,13 +86,7 @@ class _MealsSearchPanelState extends ConsumerState<MealsSearchPanel> {
         SizedBox(height: tokens.spacing.lg),
         Expanded(
           child: !aiAvailable
-              ? const MealsMessagePanel(
-                  icon: Icons.wifi_off_rounded,
-                  title: 'Sign in to search recipes',
-                  message:
-                      'Reconnect to search or import recipes. Your saved '
-                      'recipes are still here.',
-                )
+              ? const MealsSignedOutPanel()
               : query.isEmpty
               ? const MealsMessagePanel(
                   icon: Icons.search_rounded,
@@ -153,48 +143,12 @@ class _SearchResults extends ConsumerWidget {
                       final RecipeSearchResult result = response.results[index];
                       return SearchResultCard(
                         result: result,
-                        onTap: () => _onResultTap(context, ref, result),
+                        onTap: () => openRecipeResult(context, ref, result),
                       );
                     },
                   );
                 },
               ),
-      ),
-    );
-  }
-
-  /// Preview, don't save. A result already in the user's library (matched by `external_id`) goes straight to the
-  /// saved detail, with a snackbar saying so, rather than a redundant "unsaved" preview.
-  Future<void> _onResultTap(
-    BuildContext context,
-    WidgetRef ref,
-    RecipeSearchResult result,
-  ) async {
-    ref.read(hapticsProvider).lightImpact();
-    final existing = await ref
-        .read(recipesRepositoryProvider)
-        .getByExternalId(
-          externalId: result.externalId,
-          userId: ref.read(currentUserIdProvider),
-        );
-    if (!context.mounted) return;
-
-    if (existing != null) {
-      GleanSnackBar.show(context, 'Already saved');
-      unawaited(
-        context.pushNamed(
-          AppRoutes.mealsDetail.name,
-          pathParameters: <String, String>{'id': '${existing.id}'},
-        ),
-      );
-      return;
-    }
-
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => RecipePreviewScreen(externalId: result.externalId),
-        ),
       ),
     );
   }
