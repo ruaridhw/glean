@@ -247,6 +247,34 @@ void main() {
       },
     );
 
+    test('one piece is never offered as the size of a container', () async {
+      for (final unit in ['pack', 'bag', 'box', 'bottle']) {
+        final question = (await ask([
+          _input('onion', 1, unit, group: 'onions_and_garlic'),
+        ])).single;
+        expect(question.known, isEmpty, reason: unit);
+      }
+    });
+
+    test("another container's size is offered", () async {
+      await add(
+        [_input('onion', 1, 'bag', group: 'onions_and_garlic')],
+        [1000],
+      );
+      final question = (await ask([
+        _input('onion', 1, 'pack', group: 'onions_and_garlic'),
+      ])).single;
+      expect(question.known, [1000]);
+    });
+
+    test('a size still being asked for is not offered', () async {
+      final questions = await ask([
+        _input('halloumi', 1, 'pack', group: cheese),
+        _input('halloumi', 1, 'box', group: cheese),
+      ]);
+      expect([for (final q in questions) q.known], [isEmpty, isEmpty]);
+    });
+
     test('two names for one catalogue item are one ingredient', () async {
       await db.customStatement(
         "INSERT INTO catalogue_aliases VALUES ('free range egg', "
