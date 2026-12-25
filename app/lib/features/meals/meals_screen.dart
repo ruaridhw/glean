@@ -43,22 +43,23 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             SegmentedButton<MealsTab>(
-              // No icons: three labels need the whole width of a phone, more so at large text.
+              // No tick: each segment's own icon and name need the whole width of a phone.
               showSelectedIcon: false,
               segments: <ButtonSegment<MealsTab>>[
                 ButtonSegment<MealsTab>(
                   value: MealsTab.saved,
                   label: _SegmentLabel(
+                    Icons.bookmark_rounded,
                     'Saved (${savedAsync.value?.length ?? 0})',
                   ),
                 ),
                 const ButtonSegment<MealsTab>(
                   value: MealsTab.discover,
-                  label: _SegmentLabel('Discover'),
+                  label: _SegmentLabel(Icons.explore_rounded, 'Discover'),
                 ),
                 const ButtonSegment<MealsTab>(
                   value: MealsTab.search,
-                  label: _SegmentLabel('Search'),
+                  label: _SegmentLabel(Icons.search_rounded, 'Search'),
                 ),
               ],
               selected: <MealsTab>{_tab},
@@ -82,16 +83,24 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
   }
 }
 
-/// A segment's name on one line, shrunk rather than wrapped when text is large.
+/// A segment's icon and name on one line, shrunk together rather than wrapped when text is large.
 class _SegmentLabel extends StatelessWidget {
-  const _SegmentLabel(this.text);
+  const _SegmentLabel(this.icon, this.text);
 
+  final IconData icon;
   final String text;
 
   @override
   Widget build(BuildContext context) => FittedBox(
     fit: BoxFit.scaleDown,
-    child: Text(text, maxLines: 1, softWrap: false),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(icon, size: 18),
+        SizedBox(width: context.tokens.spacing.xs),
+        Text(text, maxLines: 1, softWrap: false),
+      ],
+    ),
   );
 }
 

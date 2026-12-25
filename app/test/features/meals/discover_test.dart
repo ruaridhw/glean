@@ -9,6 +9,7 @@ import 'package:glean/data/models/user_config_view.dart';
 import 'package:glean/data/providers/clock_provider.dart';
 import 'package:glean/data/providers/repository_providers.dart';
 import 'package:glean/data/repositories/recipes_repository.dart';
+import 'package:glean/features/meals/meals_screen.dart';
 import 'package:glean/features/meals/providers/discover_controller.dart';
 import 'package:glean/router/app_routes.dart';
 import 'package:http/http.dart' as http;
@@ -203,6 +204,41 @@ void main() {
     for (final Rect label in labels) {
       expect(label.height, lessThan(36), reason: 'a label wrapped');
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  gleanWidgetTest('every segment has an icon that shrinks with its label', (
+    WidgetTester tester,
+  ) async {
+    phone(tester, textScale: 2);
+    build(_Backend());
+    await harness.pumpAt(tester, AppRoutes.meals.path);
+    await tester.pumpAndSettle();
+
+    final Map<String, IconData> icons = <String, IconData>{
+      'Saved (0)': Icons.bookmark_rounded,
+      'Discover': Icons.explore_rounded,
+      'Search': Icons.search_rounded,
+    };
+    double right = 0;
+    for (final MapEntry<String, IconData> segment in icons.entries) {
+      final Finder icon = find.descendant(
+        of: find.byType(SegmentedButton<MealsTab>),
+        matching: find.byIcon(segment.value),
+      );
+      final Rect iconRect = tester.getRect(icon);
+      final Rect label = tester.getRect(find.text(segment.key));
+      expect(iconRect.left, greaterThan(right));
+      expect(label.left, greaterThan(iconRect.right));
+      expect(label.center.dy, moreOrLessEquals(iconRect.center.dy, epsilon: 1));
+      expect(
+        iconRect.width,
+        lessThan(tester.getSize(icon).width),
+        reason: '${segment.key}: the icon did not shrink with its label',
+      );
+      right = label.right;
+    }
+    expect(find.byIcon(Icons.check), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
