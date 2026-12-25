@@ -305,6 +305,11 @@ void main() {
   });
 
   group('canonicalUnitFor', () {
+    test('folds the plurals of parts of an ingredient', () {
+      expect(canonicalUnitFor('slices'), 'slice');
+      expect(canonicalUnitFor('Leaves'), 'leaf');
+    });
+
     const cases = <String, String>{
       'gram': 'g',
       'millilitre': 'ml',

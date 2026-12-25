@@ -106,8 +106,18 @@ def test_parse_ingredient_text_resolves_a_stick_of_butter_to_grams_and_other_sti
         ("1 bunch of spring onions", "Spring onions", 1, "bunch"),
         ("1 thumb of ginger", "Ginger", 2.5, "cm"),
         ("2 thumbs ginger", "Ginger", 5, "cm"),
-        ("2 slices bread", "Bread", 2, "pcs"),
+        ("2 slices bread", "Bread", 2, "slice"),
+        ("2 slices of mozzarella", "Mozzarella", 2, "slice"),
+        ("1slice Lemon", "Lemon", 1, "slice"),
+        ("2 leaves cabbage", "Cabbage", 2, "leaf"),
+        ("1 leaf gelatine", "Gelatine", 1, "leaf"),
+        # Each of these is the piece the thing is counted in, not a part of one.
         ("4 rashers streaky bacon", "Streaky bacon", 4, "pcs"),
+        ("2 breasts chicken", "Chicken", 2, "pcs"),
+        ("3 thighs chicken", "Chicken", 3, "pcs"),
+        ("1 bulb garlic", "Garlic", 1, "pcs"),
+        # A leading word that is part of a name stays one.
+        ("Leaf spinach", "Leaf spinach", 1, "pcs"),
     ],
 )
 def test_parse_ingredient_text_gives_vague_measures_named_units_without_leaking_the_word(

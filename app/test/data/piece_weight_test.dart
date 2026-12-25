@@ -154,6 +154,12 @@ void main() {
     expect(await list(), ['garlic · 12 cloves']);
   });
 
+  test('a slice of something is not a whole one', () async {
+    await stock('onion', 600, 'g');
+    await planned([('onion', 2, 'slices')]);
+    expect(await list(), ['onion · 2 slices']);
+  });
+
   test('a weighed line and a counted line meet in the weight', () async {
     await planned([('onion', 1, 'pcs'), ('onion', 100, 'g')]);
     expect(await list(), ['onion · 250 g']);
