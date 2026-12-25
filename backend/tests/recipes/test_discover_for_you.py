@@ -168,6 +168,31 @@ def test_about_one_card_in_eight_is_something_different_and_rarely_cooked():
         )
 
 
+@pytest.mark.parametrize("seed", range(5))
+def test_a_loved_ingredient_does_not_take_over_the_feed(seed):
+    summaries, attributes = corpus()
+
+    items = page(summaries, attributes, page_size=18, seed=seed, **household(summaries, attributes)).items
+
+    proteins = [attributes[item.external_id].main_protein for item in items]
+    assert max(proteins.count(protein) for protein in PROTEINS) <= 6
+    assert proteins.count(MainProtein.FISH) >= 2
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_something_different_is_not_a_taste_the_household_already_has(seed):
+    summaries, attributes = corpus()
+
+    items = page(summaries, attributes, page_size=48, seed=seed, **household(summaries, attributes)).items
+
+    wild = [item for item in items if item.reason == "Something different"]
+    assert wild
+    for item in wild:
+        kind = attributes[item.external_id]
+        assert kind.main_protein is not MainProtein.FISH
+        assert kind.cuisine not in {Cuisine.JAPANESE, Cuisine.MEXICAN}
+
+
 @pytest.mark.parametrize(
     "missing",
     [
