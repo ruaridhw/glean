@@ -5,7 +5,7 @@ date: 2026-10-15
 
 # Classification decisions are made by a pinned decision model, not by regex or free-text LLM calls
 
-Wherever the backend needs a *decision* — is this recipe nut-free, does this raw name match this catalogue item — it asks a **pinned decision model** (TypeSafe Jev, currently `typesafe/jev-1.14` via OpenRouter) through one thin, vendor-neutral **DecisionClient** (#135/#141). The dietary keyword regexes that predated it were **removed entirely** once the decision model was shown to cover every case (#159/#161); the owner prefers tuning the decision model over maintaining hand-written rules.
+Wherever the backend needs a *decision* — is this recipe nut-free, does this raw name match this catalogue item — it asks a **pinned decision model** (TypeSafe Jev, currently `typesafe/jev-1.16` via OpenRouter; changing it is ADR 0028) through one thin, vendor-neutral **DecisionClient** (#135/#141). The dietary keyword regexes that predated it were **removed entirely** once the decision model was shown to cover every case (#159/#161); the owner prefers tuning the decision model over maintaining hand-written rules.
 
 Three disciplines surround the client, all agreed up front: the **model version is pinned** so behaviour only changes deliberately; **every decision is cached in backend storage**, keyed by what was asked, so repeat questions are free and consistent; and **every decision is logged** to LangSmith, which already traces all LLM calls. Naming of new items is **synchronous in the same request** (a cheap model such as flash-lite), not a background job — the earlier self-invoking-Lambda design was dropped as circular, and an "unresolved" marker is never persisted.
 

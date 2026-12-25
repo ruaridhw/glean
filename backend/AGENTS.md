@@ -87,13 +87,13 @@ Stateless FastAPI backend deployed as AWS Lambda (Mangum adapter). All app state
     model covers.
   - `coverage.py` — the per-question coverage report (current / stale / missing / failed), printed as a
     table by `scripts/enrich_corpus.py` and readable as data.
-  - `dietary.py` — the first enricher: six `noul` questions with ADR 0011's thresholds unchanged, owned by
+  - `dietary.py` — the first enricher: six `noul` questions deciding ADR 0011's policy, owned by
     `CALIBRATED_DIETARY` (the model and cutoffs as one reviewed `DietaryCalibration`).
     `meal_plan/dietary_decisions.py` is now the read side and re-exports those questions.
   - `attributes.py` — five questions per recipe: `choice` for `main_protein`, `main_carb`, `dish_type` and
     `cuisine`, `score` for `whole_food`. Accepted only at the attribute's bar (0.8 by default, per-attribute
     tunable, never below 0.7), otherwise stored `unsure`.
-    Its bars, and active time's, are for `ATTRIBUTE_BAR_MODEL` (the model the 50-recipe check asked), so
+    Its bars, and active time's, are for `ATTRIBUTE_BAR_MODEL` (the pinned model they were measured on), so
     those questions accept no other model's answers, as dietary's do under its calibration.
   - `active_time.py` — one `score` over the method, with the stated prep and total times as hints, answering
     with one of G1's five buckets. Below its bar it stores `unsure`, and the filter falls back to total time.

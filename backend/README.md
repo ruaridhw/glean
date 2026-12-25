@@ -55,7 +55,7 @@ its main protein, carb, dish type, cuisine and whole-food level, and how long it
 one decision-model answer per question, stored as its own item beside the recipe (ADR 0025).
 `recipes/enrichment/` is the pipeline: enrichers declare their questions and confidence bars, and one
 runner asks every recipe only what is missing or stale, in a single request per recipe. The three families
-are `dietary` (six `noul` questions, ADR 0011's thresholds unchanged), `attributes` (four `choice` questions
+are `dietary` (six `noul` questions deciding ADR 0011's policy), `attributes` (four `choice` questions
 and one `score`) and `active-time` (one `score`, answered as one of five minute buckets).
 
 **Confidence bars.** No answer is accepted because it is the top option, and no bar is applied when an answer
@@ -67,15 +67,10 @@ declaration below the floor is an error, not a quiet weakening. Because the bar 
 takes effect on the next read with no re-enrichment: raising it turns the labels it now rejects into
 `unsure`, and lowering it recovers labels stored under the old bar.
 
-The bars ship from the 50-recipe check (`MEASURED_BARS` in `recipes/enrichment/attributes.py`), provisional
-because it is one sample: `main_protein` 0.80, `main_carb` 0.80, `dish_type` 0.80, `cuisine` 0.85,
-`whole_food` 0.90. On that sample they accepted 48/48 protein and carb answers with 100% right, 42/42 dish
-types at 97.6%, 36/36 cuisines at 0.85 with 100%, and 25/25 whole-food answers at 0.90 with 96%. Active time
-stays at 0.80 and is the one bar the check did not move: the model is rarely confident about hands-on work
-(35 of the 50 answers were below even the floor), so below its bar the answer is `unsure` and the household's
-time filter falls back to total time, as it did before V5. In practice that is almost every recipe: 35 of the
-sample's 50 answers scored under even the 0.7 floor, and at the shipped 0.80 the check accepted one answer and
-it was wrong, so the time bucket is close to inert until a second sample says otherwise.
+The bars ship in `MEASURED_BARS` (`recipes/enrichment/attributes.py`) and `ACTIVE_TIME_BAR`
+(`active_time.py`), each with the accuracy it was measured at beside it. They belong to one model and one
+wording: see ADR 0028 before changing either. Below its bar, active time reads `unsure` and the household's
+time filter falls back to total time, which for hands-on work is still most recipes.
 
 Retuning a bar needs no re-ask and no paid run: the stored answers keep the model's own option and
 probability, and the new bar is applied when they are read. The only things that force another enrichment run
@@ -119,6 +114,11 @@ recipe, so full coverage is the deploy gate:
 uv run python scripts/enrich_corpus.py --table glean-recipes-prod \
     --bucket glean-recipe-cache-prod-<account> --i-am-the-owner
 ```
+
+**Changing the decision model** (ADR 0028). Every recipe question must get new wording, so the new answers
+are stored beside the old ones. Deploy any memory change first, then relabel the corpus from a checkout of the
+new build while the old build serves, then deploy the new build, then run the enrichment once more for
+recipes imported in between. Deploying before relabelling excludes every recipe under every diet flag.
 
 Each proposal line carries the meal's `attributes` — main protein, main carb, dish type and a hands-on time — so
 the app's cards can label it ("chicken · rice · curry · 35 min"). Only known values ride the wire: an
