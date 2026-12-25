@@ -60,6 +60,7 @@ class _PantryDescribeScreenState extends ConsumerState<PantryDescribeScreen> {
           confidence: response.items[i].confidence,
           unitPrice: response.items[i].unitPrice,
           groupId: response.items[i].groupId,
+          sizeEstimated: response.items[i].sizeEstimated,
         ),
     ];
     context.goNamed(

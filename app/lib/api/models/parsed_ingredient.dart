@@ -29,6 +29,7 @@ class ParsedIngredient {
     this.ingredientGroup,
     this.category,
     this.unitPrice,
+    this.sizeEstimated = false,
   });
 
   factory ParsedIngredient.fromJson(Map<String, dynamic> json) =>
@@ -64,6 +65,10 @@ class ParsedIngredient {
 
   /// Price per requested unit, when the user provided enough pricing detail.
   final double? unitPrice;
+
+  /// True when the size was not printed, so [quantity] and [unit] are a guess at the usual pack.
+  @JsonKey(defaultValue: false)
+  final bool sizeEstimated;
 
   Map<String, dynamic> toJson() => _$ParsedIngredientToJson(this);
 }

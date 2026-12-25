@@ -169,6 +169,44 @@ void main() {
       );
     });
 
+    test('never for a receipt item in grams or millilitres, and nothing is '
+        'remembered from it', () async {
+      final items = [
+        _input('halloumi', 225, 'g', group: cheese, fromReceipt: true),
+        _input('sausages', 400, 'g', group: 'red_meat', fromReceipt: true),
+        _input(
+          'onion',
+          1000,
+          'g',
+          group: 'onions_and_garlic',
+          fromReceipt: true,
+        ),
+        _input('egg', 300, 'g', group: 'eggs', fromReceipt: true),
+        _input(
+          'olive oil',
+          500,
+          'ml',
+          group: 'oils_and_fats',
+          fromReceipt: true,
+        ),
+        _input('mystery', 330, 'ml', group: null, fromReceipt: true),
+      ];
+      // Into an empty pantry, then on top of the same things.
+      await add(items);
+      await add(items);
+      expect(await db.select(db.ingredientOverrides).get(), isEmpty);
+    });
+
+    test('for a receipt item in grams when the pantry holds a count of '
+        'unknown size', () async {
+      await add([_input('halloumi', 500, 'g', group: cheese)]);
+      await add([_input('egg', 6, 'units', group: 'eggs')]);
+      final question = (await ask([
+        _input('egg', 300, 'g', group: 'eggs', fromReceipt: true),
+      ])).single;
+      expect(question.heldUnit, 'units');
+    });
+
     test('one question for an ingredient listed twice', () async {
       final items = [
         _input('halloumi', 1, 'pack', group: cheese),

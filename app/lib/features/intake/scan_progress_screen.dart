@@ -71,6 +71,7 @@ class _ScanProgressScreenState extends ConsumerState<ScanProgressScreen> {
           confidence: response.items[i].confidence,
           unitPrice: response.items[i].unitPrice,
           groupId: response.items[i].groupId,
+          sizeEstimated: response.items[i].sizeEstimated,
         ),
     ];
     context.goNamed(

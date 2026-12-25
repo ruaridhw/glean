@@ -51,6 +51,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     for (final ReviewRow row in _rows) {
       row.nameController.addListener(_onRowChanged);
       row.quantityController.addListener(_onRowChanged);
+      row.unitController.addListener(_onRowChanged);
     }
   }
 
@@ -61,6 +62,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     for (final ReviewRow row in _rows) {
       row.nameController.removeListener(_onRowChanged);
       row.quantityController.removeListener(_onRowChanged);
+      row.unitController.removeListener(_onRowChanged);
       row.dispose();
     }
     super.dispose();
@@ -72,6 +74,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       _removedNames.add(row.originalName);
       row.nameController.removeListener(_onRowChanged);
       row.quantityController.removeListener(_onRowChanged);
+      row.unitController.removeListener(_onRowChanged);
       row.dispose();
     });
   }
@@ -134,12 +137,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         final row = ReviewRow(proposal);
         row.nameController.addListener(_onRowChanged);
         row.quantityController.addListener(_onRowChanged);
+        row.unitController.addListener(_onRowChanged);
         next.add(row);
       }
     }
     for (final row in previous.values) {
       row.nameController.removeListener(_onRowChanged);
       row.quantityController.removeListener(_onRowChanged);
+      row.unitController.removeListener(_onRowChanged);
       row.dispose();
     }
     setState(() {
