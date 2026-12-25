@@ -228,7 +228,7 @@ def _answer(recipe_id: str, flag: str, *, criteria: str = "a" * 64) -> RecipeAns
         recipe_id=recipe_id,
         question=dietary_question(flag),
         probability=0.02,
-        model="typesafe/jev-1.14-20261014",
+        model="typesafe/jev-1.16-20261216",
         content_hash="c" * 64,
         criteria_hash=criteria,
         computed_at=datetime(2026, 10, 22, tzinfo=UTC),

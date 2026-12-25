@@ -35,7 +35,7 @@ class TestResultsFile:
         item = _item(
             judgements=[_judgement(), _judgement("decision", confidence=0.7, weighted_score=3.6, cost_usd=1e-5)]
         )
-        results = Results(models={"decision": "typesafe/jev-1.14-20261014"}, items=[item])
+        results = Results(models={"decision": "typesafe/jev-1.16-20261216"}, items=[item])
 
         results.save(tmp_path / "results.json")
 

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     import pytest
 
-SERVED = f"{ATTRIBUTE_BAR_MODEL.request}-20261014"
+SERVED = f"{ATTRIBUTE_BAR_MODEL.request}-20261216"
 CUISINE = attribute_questions()["cuisine"]
 
 
@@ -37,7 +37,7 @@ def test_the_lowest_bar_that_meets_the_target_is_proposed_from_current_pairs_onl
     answers.append(_answer("rec_stale", "new", "thai", 0.99))
     labels.append(_label("rec_stale", "old", "korean"))
     recipes.append({"recipe_id": "rec_other_model", "content_hash": "h", "state": {}})
-    answers.append({**_answer("rec_other_model", "h", "thai", 0.99), "model": "someone/else-20261014"})
+    answers.append({**_answer("rec_other_model", "h", "thai", 0.99), "model": "someone/else-20261216"})
     labels.append(_label("rec_other_model", "h", "korean"))
     calibration_set = _set(tmp_path, recipes, answers, labels)
 

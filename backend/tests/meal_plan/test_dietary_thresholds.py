@@ -5,7 +5,7 @@ Two fixtures in `tests/fixtures/decisions/` label which flags each recipe violat
 parmesan under vegetarian, gluten-free oats), held-out items the criteria don't name and ordinary recipes;
 `dietary_regex_coverage.json` holds one recipe per forbidden word and per safe qualifier of the dietary
 regex rules #159 deleted (each labelled by what that regex decided, "potato gnocchi" excepted). The
-`*_measured.json` files hold the probabilities the live model gave on 2026-10-15 (re-check with
+`*_measured.json` files hold the probabilities the live model gave on 2026-12-25 (re-check with
 `tests/integration/test_dietary_sample_live.py`). Here those answers are stored as decisions beside a
 corpus of the recipes, and `sample_corpus_candidates` decides what each flag offers.
 """
@@ -50,14 +50,8 @@ _NEAR_DUPLICATE_OVERLAP = 0.7
 
 NUT_FLAGS = (TREE_NUT_FREE, PEANUT_FREE)
 
-# Peanut-free is an allergy flag, so its threshold also drops these lookalikes: the model scores dukkah, praline
-# (hazelnuts, almonds) and a bare chilli crisp (the shelves list peanut in 1 of 4, so it is not named) 0.45, 0.35 and
-# 0.33 for peanuts. Tree-nut-free drops none: pastes score low there. Anything else a
-# nut flag drops is a regression.
-ACCEPTED_FALSE_EXCLUSIONS = {
-    TREE_NUT_FREE: set(),
-    PEANUT_FREE: {"table-nut-dukkah", "regex-forbidden-nuts-praline", "allowed-chilli-crisp"},
-}
+# A nut flag drops nothing it is not labelled for. Anything a nut flag drops is a regression.
+ACCEPTED_FALSE_EXCLUSIONS = {TREE_NUT_FREE: set(), PEANUT_FREE: set()}
 
 # The margins recorded beside the thresholds in dietary_decisions.py, held to a little under what was measured.
 PREFERENCE_MARGIN = 0.10

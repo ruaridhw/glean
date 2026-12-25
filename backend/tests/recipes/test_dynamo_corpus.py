@@ -50,7 +50,7 @@ if TYPE_CHECKING:
     from glean.recipes.projection import RecipeProjection
 
 COMPUTED_AT = datetime(2026, 10, 22, 12, 0, tzinfo=UTC)
-CURRENT_MODEL = f"{DECISION_MODEL}-20261014"
+CURRENT_MODEL = f"{DECISION_MODEL}-20261216"
 TREE_NUT_FREE = "tree-nut-free"
 
 
@@ -994,7 +994,7 @@ def _labelled_answer(recipe_id: str, question: str, value: str) -> RecipeAnswer:
     return RecipeAnswer(
         recipe_id=recipe_id,
         question=question,
-        probability=0.86,
+        probability=0.93,
         value=value,
         model=CURRENT_MODEL,
         content_hash=content_fingerprint(recipe.title, [i.canonical_name for i in recipe.ingredients]),

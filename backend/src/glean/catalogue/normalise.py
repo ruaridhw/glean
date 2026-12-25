@@ -122,6 +122,15 @@ def _without_item(raw: str, *, status: Status, source: ResultSource) -> Normalis
     )
 
 
+_MATCH_INSTRUCTIONS = (
+    "Which catalogue item is the same product as the name {raw!r}, as a shopper would file it in their kitchen? "
+    "A variety, size or cooking use of a food (jacket potatoes, bird's eye chillies, baby plum tomatoes) is still "
+    "that food, and a misspelt name means the word it was meant to be. A potted plant is a household item, not the "
+    "herb. A microwave or ready-cooked pack is not the dry ingredient. A plain name or a weight does not mean tinned "
+    "or dried. A name that leaves the variety open means the most ordinary one listed."
+)
+
+
 def questions_for(raw: str, shortlist: Sequence[CatalogueItem]) -> dict[str, Question]:
     questions: dict[str, Question] = {
         "ingredient_group": ChoiceQuestion(
@@ -139,10 +148,8 @@ def questions_for(raw: str, shortlist: Sequence[CatalogueItem]) -> dict[str, Que
     }
     if shortlist:
         options = {item.name: f"{item.name} ({GROUPS[item.group].name})" for item in shortlist}
-        options[NONE_OF_THESE] = "None of the other options is the same item as the name."
-        questions["match"] = ChoiceQuestion(
-            instructions=f"Which catalogue item is the same product as the name {raw!r}?", criteria=options
-        )
+        options[NONE_OF_THESE] = "Nothing listed is what the name refers to."
+        questions["match"] = ChoiceQuestion(instructions=_MATCH_INSTRUCTIONS.format(raw=raw), criteria=options)
     return questions
 
 

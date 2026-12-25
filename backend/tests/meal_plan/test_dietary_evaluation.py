@@ -152,7 +152,11 @@ def test_the_evidence_keeps_every_answer_not_only_the_mistakes() -> None:
     assert evidence["served_models"] == {SERVED: 2}
     # The reference is the calibrated model, not the candidate being measured.
     assert evidence["reference_calibration"]["model"]["request"] == CALIBRATED_DIETARY.model.request
-    assert evidence["reference_calibration"]["thresholds"] == {"tree-nut-free": 0.3, "peanut-free": 0.3}
+    assert evidence["reference_calibration"]["thresholds"] == {
+        "tree-nut-free": 0.3,
+        "peanut-free": 0.3,
+        "gluten-free": 0.45,
+    }
     assert (evidence["samples_scored"], evidence["requests_failed"]) == (2, 0)
     assert evidence["usage"] == {"input_tokens": 20, "output_tokens": 4, "cost": 0.00002}
 

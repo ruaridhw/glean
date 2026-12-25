@@ -21,7 +21,6 @@ from glean.decisions import ScoreQuestion
 from glean.recipes.attributes import ACTIVE_TIME_QUESTION, ActiveTimeBucket
 from glean.recipes.enrichment.enricher import (
     ATTRIBUTE_BAR_MODEL,
-    DEFAULT_ATTRIBUTE_BAR,
     EnrichmentQuestion,
     attribute_bar,
     method_state,
@@ -51,7 +50,9 @@ _QUESTION = ScoreQuestion(
         "not hands-on time. Count the work of every stage, including preparation and assembly. The state "
         "gives the source's stated preparation time (prep_time_mins) and its total time (total_time_mins) as "
         "hints: prep_time_mins is often a small fraction of the real hands-on time, so treat it as a lower "
-        "bound and not as the answer, and treat total_time_mins as the ceiling."
+        "bound and not as the answer, and treat total_time_mins as the ceiling. "
+        "Typical home cooks: a simple one-tray or one-pan dish is under 15 minutes of work; most weeknight recipes "
+        "with chopping and a pan are 15 to 30 minutes."
     ),
     criteria=[
         # Lowest bucket first: a `score` question orders its criteria from the bottom of the scale.
@@ -64,12 +65,11 @@ _QUESTION = ScoreQuestion(
 )
 
 
-# Active time keeps the 0.8 the spec starts at: no bar from the 0.7 floor up meets the 95% target. On the
-# 2026-10-29 calibration set (#222; 450 current labelled recipes) 0.70 accepts 97 answers and is right on 80 (82.5%,
-# Wilson 95% lower 73.7%), and 0.80 accepts 21 and is right on 19 (90.5%, lower 71.1%). The model is rarely
-# confident about hands-on work, so 90% of prod recipes read `unsure` here and the household's cap falls back to
-# total time, as it did before V5. Moving this needs a better question, not a lower bar.
-ACTIVE_TIME_BAR = DEFAULT_ATTRIBUTE_BAR
+# The lowest bar, in steps of 0.01, that meets the 95% target for typesafe/jev-1.16 on the labelled recipes: 44 of 45
+# accepted answers right, and 87.8% of the corpus `unsure`, where the household's cap falls back to total time
+# (jev-1.14: 19 of 21 right at 0.80, 89.9% unsure). 0.80 would cut `unsure` to 60.9% but is right only 92.3% of the
+# time. The margin is thin: 0.90 is right 48 times in 52.
+ACTIVE_TIME_BAR = 0.91
 
 
 @dataclass(frozen=True)

@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     from glean.recipes.stored import StoredRecipe
 
-MODEL = "test/decision-model-20261014"
+MODEL = "test/decision-model-20261216"
 
 
 def test_the_export_writes_the_four_files_with_the_label_precedence_and_currency(

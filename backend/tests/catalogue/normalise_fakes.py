@@ -48,7 +48,7 @@ def decision(
         answers["match"] = _choice({key: match.get(key, 0.0) for key in questions["match"].criteria})  # ty: ignore[unresolved-attribute]
     return Decision(
         id="dec-test",
-        model="typesafe/jev-1.14-20261014",
+        model="typesafe/jev-1.16-20261216",
         provider="test",
         answers=answers,
         usage=Usage(input_tokens=1, output_tokens=0, cost=0.0),

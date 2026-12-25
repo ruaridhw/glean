@@ -43,12 +43,12 @@ if TYPE_CHECKING:
 # only current while its criteria hash matches, so an edit to any question's wording voids the whole corpus
 # and has to be a deliberate act: this test is what makes it one.
 FROZEN_CRITERIA_HASHES = {
-    "vegetarian": "d544d426947df2ba59125357136d8b2c9519237a9116023e64da10265074291d",
-    "vegan": "d9b8be9cdea0f18fde8ba2932b41eb285554a11664837e19892e6442edb3ef45",
-    "dairy-free": "3ea90d640967c9e203a80c7f123d4929d01599329baf73c0346137ad746b6dfd",
-    "gluten-free": "7fefc95c0de8b42d53b91072ad44283a68ae81e916b1692d09912d0541670331",
-    "tree-nut-free": "9598789ab4b581bdc1bf3ec3da176bd4fd9d935a4d0de3f41c4163e3b792f140",
-    "peanut-free": "4b01957a185526129ab8168ff8f6e71d27bb6e1d4f4d1f477e32a6d1054e4d46",
+    "vegetarian": "125f1775b9efc825ca37dd12692888b4784e787d5153b649f8c99e4e8321c84e",
+    "vegan": "3333669ac8da5d09bd9a0a5054259fb4e3272817de519bd85a29ebb447ae2177",
+    "dairy-free": "c319bca5a63a58ee54ae2e57e3123a482c57e20a25f265c9c5ff9fe0ac8bb460",
+    "gluten-free": "0a69c7d15354f8c241ea9e07c4b275e349c16af0eb3010e1457f38ba21774c05",
+    TREE_NUT_FREE: "cedefebd68c6093f5c68fc371f51d605957e8389de0c2a57fbbd6f819c92b520",
+    PEANUT_FREE: "73c33125b93b06d57e6e84e82860ccdff09b6bbf3cdd2d1ee96d940a126959a0",
 }
 
 

@@ -39,8 +39,8 @@ def test_the_enrich_step_asks_the_model_about_the_sample_and_writes_the_answers(
         "main_carb": 0.7,
         "dish_type": 0.95,
         "cuisine": 0.85,
-        "whole_food": 0.85,
-        "active_time": 0.8,
+        "whole_food": 0.95,
+        "active_time": 0.91,
     }
     assert set(written["answers"]["rec_one"]) == set(ATTRIBUTES)
     assert written["answers"]["rec_one"]["main_protein"]["value"] == "chicken"  # the fake's top option, at 0.9

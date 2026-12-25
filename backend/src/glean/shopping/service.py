@@ -68,16 +68,26 @@ _MODEL_TIMEOUT_S = 10.0
 _MAX_PARALLEL = 16
 
 _DISH_QUESTION = NoulQuestion(
-    instructions="Does this phrase name a dish or meal to cook, rather than a grocery item to buy?",
+    instructions=(
+        "Does this phrase name a dish or meal to cook, rather than a grocery item to buy? A vague phrase such as "
+        "'salad', 'lunchbox stuff' or 'something for dinner' is uncertain: neither clearly one dish nor clearly one "
+        "item."
+    ),
     criteria=NoulCriteria(
         true="The phrase names a dish or meal, e.g. tacos, roast dinner, spaghetti bolognese.",
-        false="The phrase names a grocery item or product, e.g. milk, 2 bananas, washing-up liquid.",
+        false=(
+            "The phrase names a grocery item or product, e.g. milk, 2 bananas, washing-up liquid. Two separate "
+            "things to buy, such as 'rice and beans' or 'crisps and dip', are not one dish."
+        ),
     ),
 )
 _LIST_QUESTION = NoulQuestion(
     instructions="Does this phrase list several separate things to buy, rather than naming one dish, meal or product?",
     criteria=NoulCriteria(
-        true="The phrase lists separate things to buy, e.g. milk and eggs, apples and pears.",
+        true=(
+            "The phrase lists separate things to buy, e.g. milk and eggs, apples and pears, rice and beans, crisps and "
+            "dip, bread & butter."
+        ),
         false="The phrase names one dish, meal or product, even if its name contains 'and', e.g. mac and cheese.",
     ),
 )
@@ -87,12 +97,12 @@ _QUESTIONS = {_DISH: _DISH_QUESTION, _LIST: _LIST_QUESTION}
 
 # Thresholds come from tests/fixtures/shopping_gate_sample.json: 40 labelled phrases scored live by the pinned
 # decision model. Each errs towards the safe fallback (the "unsure" treatment, or keeping a phrase whole).
-# - dish >= 0.8: every labelled dish scored >= 0.82 (mac and cheese; margin 0.02); the highest non-dish scored
-#   0.74 (rice and beans; margin 0.06), so nothing labelled a product or list is expanded into ingredients.
-# - item <= 0.2: every labelled item or product scored <= 0.16 (sweet and sour sauce; margin 0.04); the next
-#   phrase up scored 0.41 (crisps and dip; margin 0.21), and the lowest dish 0.82.
-# - list >= 0.45: every labelled list scored >= 0.52 (crisps and dip; margin 0.07); the highest compound dish or
-#   product scored 0.15 (fish & chips; margin 0.30). A segment is split only when it also isn't a dish.
+# - dish >= 0.8: every labelled dish scored >= 0.94 (lasagne; margin 0.14); the highest labelled product or list
+#   scored 0.35 (cream and onion dip), so nothing labelled a product or list is expanded into ingredients.
+# - item <= 0.2: every labelled item scored <= 0.02 and every product but cream and onion dip <= 0.12 (salt and
+#   pepper crisps). The dip, at 0.35, is left to the "unsure" treatment.
+# - list >= 0.45: every labelled list scored >= 0.80 (rice and beans; margin 0.35); the highest dish or product
+#   scored 0.19 (2 bananas; margin 0.26). A segment is split only when it also isn't a dish.
 _DISH_AT_LEAST = 0.8
 _ITEM_AT_MOST = 0.2
 _LIST_AT_LEAST = 0.45

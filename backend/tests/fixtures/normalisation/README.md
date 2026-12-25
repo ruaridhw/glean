@@ -78,3 +78,10 @@ duplicates (3 against 5).
   (twenty decision requests, one naming call) took 1.4 s at most in the eval and 2 to 3 s for twenty new names in the live smoke
   test, against the 30 s request limit.
 - The set is small and mostly UK supermarket names. Re-run the eval before moving the threshold.
+
+## On typesafe/jev-1.16
+
+On 2026-12-25 the same 91 names were scored three times on `typesafe/jev-1.16`, with the match question reworded
+for it. At the unchanged 0.70 threshold each run gave 87 correct, 4 duplicates and 0 false matches, the 1.14
+decision-stage result. The sweep and the whole-pipeline table above are the 1.14 measurement; the whole pipeline was
+not re-run.

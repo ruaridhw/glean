@@ -222,7 +222,7 @@ class TestDecisionEndpointFailures:
 
     def test_a_successful_answer_records_the_endpoints_own_cost_and_tokens(self) -> None:
         body = {
-            "model": "typesafe/jev-1.14-20261014",
+            "model": "typesafe/jev-1.16-20261216",
             "id": "gen-dec-1",
             "provider": "TypeSafe",
             "answers": {
@@ -250,7 +250,7 @@ class TestUnknownCosts:
     def _flaky(self, statuses: list[int]) -> Callable[..., DecisionJudge]:
         replies = iter(statuses)
         ok = {
-            "model": "typesafe/jev-1.14-20261014",
+            "model": "typesafe/jev-1.16-20261216",
             "id": "gen-dec-1",
             "provider": "TypeSafe",
             "answers": {

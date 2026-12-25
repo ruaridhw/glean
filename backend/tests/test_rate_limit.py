@@ -307,7 +307,7 @@ def _canned_decisions(request: httpx.Request) -> httpx.Response:
         200,
         json={
             "id": "gen-dec-rate-limit",
-            "model": "typesafe/jev-1.14-20261014",
+            "model": "typesafe/jev-1.16-20261216",
             "provider": "TypeSafe",
             "answers": {name: {"type": "noul", "noul": 0.1} for name in names},
             "usage": {"input_tokens": 1, "output_tokens": 1, "cost": 0.0},

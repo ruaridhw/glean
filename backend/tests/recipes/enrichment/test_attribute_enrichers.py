@@ -53,12 +53,12 @@ def test_the_questions_wording_is_frozen_so_a_refactor_does_not_re_ask_the_corpu
     that makes it; an accidental one (a reordered criteria dict, a renamed option) fails here first.
     """
     frozen = {
-        "attribute:main_protein": "da264e1316fb351ac97f730d8d0773236d744ba94526f8be69d51bf9fb12bd6b",
-        "attribute:main_carb": "7a15d9b33fd6b5df49753ef3dfb0ef5da3207123c0b8c0c04cc56d7d12606b6d",
-        "attribute:dish_type": "99d9cc77826fd6cc9badeedbbf8c141caf0670100dd0a30b47c459fb23b48bf1",
-        "attribute:cuisine": "ea34656ef2865516a0a85bd291b52b7728e257a1af693a77c86f21a2c0376c8d",
-        "attribute:whole_food": "7bb64033fe9e3f832aa77a7f4471b8278d7c5a86b2b54ce0a9a94002834db2fa",
-        "active_time:bucket": "d36513eedb634867e1c379c3fdc7fab6ce10b4ae632f867c404c05fd68cd9440",
+        "attribute:main_protein": "56eb9e466bd120c59819c8b04e2e79c77ea9806217ab170559c9a2d5182e5a55",
+        "attribute:main_carb": "247d2d72e97db459f5b7dac8cc23be31ae2ee5fbedaa2b29ac298f832df91a40",
+        "attribute:dish_type": "549cbe3c5b58a7e998ee1d447765369a86624186007caccd4ed4553c062f8866",
+        "attribute:cuisine": "4cc2ce2baddc6acfd803d9bc85cd683c5226757a4f040a2ef7260c14da555e64",
+        "attribute:whole_food": "8c3dbaa1a8ff39964c3b00be7ee7564af1106deead277d291738967aa3004050",
+        "active_time:bucket": "7b2d6dd2730988b232f63a5d8a73457a10a6414f4f7183c3f2083aa8fda4697c",
     }
 
     asserted = {
@@ -104,13 +104,13 @@ def test_whole_food_is_a_score_with_its_levels_lowest_first() -> None:
     assert [level.value for level in WHOLE_FOOD_LEVELS] == ["processed", "mixed", "whole"]
 
 
-# The bars the 2026-10-29 calibration set chose (#222): 450 labelled recipes whose content is still current.
+# The bars chosen for jev-1.16 on the 450 labelled recipes whose content is still current.
 MEASURED_BARS = {
     "main_protein": 0.70,
     "main_carb": 0.70,
     "dish_type": 0.95,
     "cuisine": 0.85,
-    "whole_food": 0.85,
+    "whole_food": 0.95,
 }
 
 
@@ -220,7 +220,7 @@ def test_the_active_time_enricher_asks_one_bucketed_score() -> None:
     assert question.question.type == "score"
     assert question.question.criteria[0].startswith("Up to 15 minutes")
     assert len(question.question.criteria) == 5
-    assert (question.bar.threshold, question.bar.safe_side) == (0.8, SafeSide.HIGH)
+    assert (question.bar.threshold, question.bar.safe_side) == (0.91, SafeSide.HIGH)
 
 
 @pytest.mark.parametrize(
@@ -305,11 +305,11 @@ def test_a_question_below_its_bar_is_reported_as_unsure_not_as_labelled(tmp_path
     corpus = _corpus(tmp_path)
 
     # The fake answers 0.9 at its top option; a 0.95 bar for one attribute stores `unsure` for it alone. Dish
-    # type ships at 0.95 too, so it is held at 0.80 here to keep main protein the only one under its bar.
+    # type and whole food ship at 0.95 too, so they are held at 0.80 to keep main protein the only one under its bar.
     report = run_enrichment(
         corpus,
         FakeDecisionApi().client(),
-        enrichers=(AttributeEnricher(bars={"main_protein": 0.95, "dish_type": 0.80}),),
+        enrichers=(AttributeEnricher(bars={"main_protein": 0.95, "dish_type": 0.80, "whole_food": 0.80}),),
     )
 
     coverage = report.question("attribute:main_protein")
