@@ -345,3 +345,12 @@ def test_a_cursor_past_the_end_of_a_shrunk_corpus_ends_the_feed():
     result = page(summaries[:5], cursor=cursor)
 
     assert (result.items, result.next_cursor) == ([], None)
+
+
+def test_a_history_older_than_six_weeks_leaves_everything_overdue():
+    summaries = [recipe("old", "x"), recipe("a", "x")]
+    attributes = {"old": attrs(Cuisine.THAI), "a": attrs(Cuisine.THAI)}
+
+    ids = every_id(summaries, attributes, cooked_history=[cooked("old", 60)], category="not_had_lately")
+
+    assert sorted(ids) == ["a", "old"]
