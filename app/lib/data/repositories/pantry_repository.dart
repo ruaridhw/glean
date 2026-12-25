@@ -463,7 +463,9 @@ class PantryRepository {
       );
       final stockUnit = await _stockUnit(ingredient);
       if (stockUnit == null) continue;
-      var draft = drafts[ingredient.canonicalName];
+      // Names the catalogue knows as one item are saved as one ingredient.
+      final String key = ingredient.catalogueItemId ?? ingredient.canonicalName;
+      var draft = drafts[key];
       if (draft == null) {
         final row = await _rowFor(userId, ingredient.id);
         final household = await _catalogue.householdSizes(ingredient);
@@ -472,7 +474,7 @@ class PantryRepository {
           receiptUnit: household.receiptUnit,
           held: row == null || row.quantity <= 0 ? null : row.unit,
         );
-        drafts[ingredient.canonicalName] = draft;
+        drafts[key] = draft;
       }
       _ask(questions, draft, item, ingredient, canonicalUnitFor(stockUnit));
     }

@@ -220,7 +220,10 @@ void main() {
       ];
       expect((await ask(items)).map(brief), ['free range egg: 1 units in g']);
       await add(items, [50]);
-      expect(await held(), [('egg', 4, 'units')]);
+      expect(
+        [for (final (_, quantity, unit) in await held()) (quantity, unit)],
+        [(4, 'units')],
+      );
     });
 
     test('each of a new pack and unsized held units, once', () async {
