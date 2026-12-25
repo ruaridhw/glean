@@ -905,8 +905,8 @@ class PantryRepository {
 
   /// Takes [amount] of [unit] from the pantry row for [ingredientId] as part of marking a meal "Cooked",
   /// converted into the row's unit, never more than the row holds. A row with nothing left is deleted. An amount
-  /// that is not positive, has no unit or cannot be converted takes nothing. Neither does an ingredient tracked
-  /// by presence, whose row only records that it was used. Returns null if there is no pantry
+  /// that is not positive, has no unit or cannot be converted takes nothing. Neither does one that
+  /// [recordsUseOnly] covers, whose row only records that it was used. Returns null if there is no pantry
   /// row for this ingredient (nothing to decrement, nothing to undo).
   Future<PantryCookDelta?> decrementForCook({
     required String userId,
@@ -922,7 +922,11 @@ class PantryRepository {
     final bool measured =
         amount > 0 &&
         unit.trim().isNotEmpty &&
-        await _catalogue.trackingModeOf(ingredient) != 'presence';
+        !recordsUseOnly(
+          trackingMode: await _catalogue.trackingModeOf(ingredient),
+          heldUnit: row.unit,
+          neededUnit: unit,
+        );
     final wanted = measured
         ? await _convert(
             (quantity: amount, unit: unit, unitPrice: null),

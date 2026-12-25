@@ -734,7 +734,7 @@ class PlanRepository {
   /// If the recipe was deleted since, only the entry is stamped cooked.
   ///
   /// An ingredient whose amount cannot be converted into its pantry row's unit is recorded with nothing
-  /// deducted. Returns the names of those. Ingredients tracked by presence are never deducted or named.
+  /// deducted. Returns the names of those. Stock that only records its use (`recordsUseOnly`) is never named.
   Future<List<String>> markCooked({
     required int entryId,
     required String userId,

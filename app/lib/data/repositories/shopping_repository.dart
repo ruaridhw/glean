@@ -84,7 +84,7 @@ class ShoppingRepository {
   ) async => _visible(
     rows,
     await _householdSections(rows),
-    await _presenceTracked(rows),
+    await _trackingModes(rows),
     await _unitSizes(rows),
   );
 
@@ -100,16 +100,15 @@ class ShoppingRepository {
     };
   }
 
-  // The ids of the rows' ingredients that are only ever in stock or not.
-  Future<Set<int>> _presenceTracked(List<TypedResult> rows) async {
+  // How each of the rows' ingredients is tracked, by ingredient id.
+  Future<Map<int, String>> _trackingModes(List<TypedResult> rows) async {
     final ingredients = {
       for (final joined in rows)
         joined.readTable(_db.ingredients).id: joined.readTable(_db.ingredients),
     };
     return {
       for (final ingredient in ingredients.values)
-        if (await _catalogue.trackingModeOf(ingredient) == 'presence')
-          ingredient.id,
+        ingredient.id: await _catalogue.trackingModeOf(ingredient),
     };
   }
 
@@ -133,7 +132,7 @@ class ShoppingRepository {
   List<ShoppingListItemView> _visible(
     List<TypedResult> rows,
     Map<String, String> householdSections,
-    Set<int> presenceTracked,
+    Map<int, String> trackingModes,
     Map<int, UnitSizes> sizes,
   ) {
     // What is left of each pantry row, in its own unit, so it is spent once whatever units the meals ask in.
@@ -155,7 +154,7 @@ class ShoppingRepository {
       }
       final stock = joined.readTableOrNull(_db.pantryItems);
 
-      if (planned && presenceTracked.contains(row.ingredientId)) {
+      if (planned && trackingModes[row.ingredientId] == 'presence') {
         if (stock != null && stock.quantity > 0) continue;
         final double quantity = row.quantity ?? 0;
         if (row.isRequirement && quantity <= 0) continue;
@@ -186,6 +185,16 @@ class ShoppingRepository {
 
       final double needed = row.quantity ?? 0;
       final String unit = row.unit ?? 'units';
+      // Cooking would take nothing from this stock, so it is enough whatever the meals ask of it.
+      if (stock != null &&
+          stock.quantity > 0 &&
+          recordsUseOnly(
+            trackingMode: trackingModes[row.ingredientId]!,
+            heldUnit: stock.unit,
+            neededUnit: unit,
+          )) {
+        continue;
+      }
       double missing = needed;
       if (stock != null && needed > 0) {
         final double? wanted = _convert(
