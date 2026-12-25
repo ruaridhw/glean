@@ -16,6 +16,7 @@ the DynamoDB ANSWER item or the pre-F1 JSONL line without the two stores needing
 from __future__ import annotations
 
 from datetime import datetime  # noqa: TC003 - pydantic resolves the field type at runtime
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
@@ -44,7 +45,7 @@ from glean.recipes.enrichment.enricher import UncalibratedModelError, question_h
 from glean.recipes.enrichment.runner import CorpusUnavailableError
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
     from glean.recipes.corpus import CorpusBackend
     from glean.recipes.search_index import RecipeSummary
@@ -57,6 +58,7 @@ __all__ = [
     "PEANUT_FREE",
     "PEANUT_FREE_THRESHOLD",
     "PREFERENCE_THRESHOLD",
+    "REVIEWED_EXCLUSIONS",
     "THRESHOLDS",
     "TREE_NUT_FREE",
     "TREE_NUT_FREE_THRESHOLD",
@@ -74,6 +76,20 @@ __all__ = [
 
 # Spelled by older app builds, which had one nut flag. It stands for both allergies.
 LEGACY_NUT_FREE = "nut-free"
+
+# Recipes a person has read and ruled out, whatever the model answers. For what the model cannot see: it is asked
+# about the title and ingredients, and these bring the allergen in only through the method.
+REVIEWED_EXCLUSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
+    {
+        TREE_NUT_FREE: frozenset(
+            {
+                "rec_d54d23acde67c284",  # Sticky Harissa Carrot Salad: sprinkled with flaked almonds
+                "rec_6ce9d858676978e2",  # Egg & Cress Sandwich: "your pesto", with no recipe for it
+                "rec_d54db02c95d2dbc9",  # Everything Salmon Hummus Bowl: uses a separate green pesto recipe
+            }
+        ),
+    }
+)
 
 
 class DietaryDecision(BaseModel):
@@ -174,6 +190,8 @@ class DietaryDecisions:
             return self.excludes(summary, TREE_NUT_FREE) or self.excludes(summary, PEANUT_FREE)
         if flag not in DIETARY_FLAGS:
             return False
+        if summary.external_id in REVIEWED_EXCLUSIONS.get(flag, ()):
+            return True
         decision = self._by_key.get((summary.external_id, flag))
         if decision is None or not _is_current(decision, summary, self._calibration):
             return True
