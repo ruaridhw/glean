@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from glean.catalogue.groups import Form, GroupId, Kind, StockUnit, TrackingMode
-from glean.catalogue.models import CatalogueItem, ItemOverrides, Source
+from glean.catalogue.models import CatalogueItem, CountUnit, ItemOverrides, Source
 from glean.catalogue.sections import Section
 
 
@@ -126,3 +126,29 @@ def test_former_ids_survive_the_stored_json_round_trip() -> None:
     original = item("coriander", GroupId.FRESH_HERBS, former_ids=("cilantro", "fresh-coriander"))
 
     assert CatalogueItem.model_validate_json(original.model_dump_json()) == original
+
+
+def test_a_counted_item_records_what_one_piece_weighs_in_its_stock_unit() -> None:
+    garlic = item("garlic", GroupId.ONIONS_AND_GARLIC, Form.FRESH, stock_amount_per_unit={"units": 50, "clove": 5})
+
+    assert garlic.stock_amount_per_unit == {CountUnit.UNITS: 50, CountUnit.CLOVE: 5}
+    assert CatalogueItem.model_validate_json(garlic.model_dump_json()) == garlic
+
+
+@pytest.mark.parametrize("amounts", [{"units": 0}, {"units": -1}, {"units": float("inf")}, {"kg": 1}, {"pinch": 1}])
+def test_a_piece_amount_needs_a_count_unit_and_a_positive_number(amounts: dict[str, float]) -> None:
+    with pytest.raises(ValidationError):
+        item("onion", GroupId.ONIONS_AND_GARLIC, Form.FRESH, stock_amount_per_unit=amounts)
+
+
+@pytest.mark.parametrize("group", [GroupId.EGGS, GroupId.FRESH_HERBS, GroupId.SPICES])
+def test_a_piece_amount_is_refused_on_an_item_not_counted_in_grams_or_millilitres(group: GroupId) -> None:
+    with pytest.raises(ValidationError, match="counted in g or ml"):
+        item("thing", group, stock_amount_per_unit={"units": 1})
+
+
+def test_an_item_written_before_piece_amounts_existed_still_loads() -> None:
+    old = item("onion", GroupId.ONIONS_AND_GARLIC, Form.FRESH).model_dump(mode="json")
+    del old["stock_amount_per_unit"]
+
+    assert CatalogueItem.model_validate(old).stock_amount_per_unit == {}

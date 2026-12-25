@@ -202,3 +202,23 @@ def test_an_item_is_sent_with_the_ids_merged_into_it(client: TestClient, auth_he
     sent = {item["id"]: item["former_ids"] for item in client.get("/catalogue", headers=auth_headers).json()["items"]}
 
     assert sent == {"coriander": ["cilantro"], "parsley": []}
+
+
+def test_an_item_is_sent_with_what_one_piece_of_it_weighs(client: TestClient, auth_headers: dict[str, str]) -> None:
+    onion = CatalogueItem(
+        id="onion",
+        name="onion",
+        group=GroupId.ONIONS_AND_GARLIC,
+        form=Form.FRESH,
+        source=Source.SEED,
+        stock_amount_per_unit={"units": 150},
+    )
+    peas = CatalogueItem(id="peas", name="peas", group=GroupId.BEANS_AND_PULSES, form=Form.FROZEN, source=Source.SEED)
+    app.dependency_overrides[get_catalogue_store] = lambda: InMemoryCatalogueStore([onion, peas])
+
+    sent = {
+        item["id"]: item["stock_amount_per_unit"]
+        for item in client.get("/catalogue", headers=auth_headers).json()["items"]
+    }
+
+    assert sent == {"onion": {"units": 150}, "peas": {}}
