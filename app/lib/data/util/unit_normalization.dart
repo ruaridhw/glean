@@ -1,6 +1,6 @@
-// Unit conversion. Keep aligned with the backend's recipe-import unit parsing
-// (backend/src/glean/recipes/ingredient_parser.py): imports and meal-plan pantry math must agree on canonical
-// units.
+// Unit conversion. The backend's recipe-import parser (backend/src/glean/recipes/ingredient_parser.py) is the
+// reference for factors and densities; `backend/tests/recipes/test_unit_vocabulary.py` reads the tables below and
+// fails when the two drift, so keep them as literal maps.
 
 /// The practical units an AI-proposed shopping item may carry. The backend's `ShoppingUnit` enum
 /// (backend/src/glean/shopping/schemas.py) mirrors this list by hand until a shared schema package exists;
@@ -23,54 +23,122 @@ String acceptedShoppingUnit(String unit) {
   return shoppingUnits.contains(normalized) ? normalized : 'units';
 }
 
-/// Deterministic lookup: source unit -> conversion factor and target unit.
-const Map<String, ({double factor, String to})> _unitConversions = {
-  // Volume -> ml (base units also participate in density conversion).
-  'ml': (factor: 1, to: 'ml'),
-  'l': (factor: 1000, to: 'ml'),
-  'litre': (factor: 1000, to: 'ml'),
-  'litres': (factor: 1000, to: 'ml'),
-  'liter': (factor: 1000, to: 'ml'),
-  'liters': (factor: 1000, to: 'ml'),
-  'tsp': (factor: 4.92892, to: 'ml'),
-  'teaspoon': (factor: 4.92892, to: 'ml'),
-  'teaspoons': (factor: 4.92892, to: 'ml'),
-  'tbsp': (factor: 14.7868, to: 'ml'),
-  'tablespoon': (factor: 14.7868, to: 'ml'),
-  'tablespoons': (factor: 14.7868, to: 'ml'),
-  'fl oz': (factor: 29.5735, to: 'ml'),
-  'cup': (factor: 236.588, to: 'ml'),
-  'cups': (factor: 236.588, to: 'ml'),
-  'pint': (factor: 473.176, to: 'ml'),
-  'pints': (factor: 473.176, to: 'ml'),
-  // Mass -> g
-  'g': (factor: 1, to: 'g'),
-  'kg': (factor: 1000, to: 'g'),
-  'kilogram': (factor: 1000, to: 'g'),
-  'kilograms': (factor: 1000, to: 'g'),
-  'oz': (factor: 28.3495, to: 'g'),
-  'ounce': (factor: 28.3495, to: 'g'),
-  'ounces': (factor: 28.3495, to: 'g'),
-  'lb': (factor: 453.592, to: 'g'),
-  'lbs': (factor: 453.592, to: 'g'),
-  'pound': (factor: 453.592, to: 'g'),
-  'pounds': (factor: 453.592, to: 'g'),
+/// Other spellings of a unit in [_units].
+const Map<String, String> _unitAliases = {
+  'gram': 'g',
+  'grams': 'g',
+  'kilo': 'kg',
+  'kilos': 'kg',
+  'kilogram': 'kg',
+  'kilograms': 'kg',
+  'ounce': 'oz',
+  'ounces': 'oz',
+  'lbs': 'lb',
+  'pound': 'lb',
+  'pounds': 'lb',
+  'millilitre': 'ml',
+  'millilitres': 'ml',
+  'milliliter': 'ml',
+  'milliliters': 'ml',
+  'litre': 'l',
+  'litres': 'l',
+  'liter': 'l',
+  'liters': 'l',
+  'teaspoon': 'tsp',
+  'teaspoons': 'tsp',
+  'tablespoon': 'tbsp',
+  'tablespoons': 'tbsp',
+  'floz': 'fl oz',
+  'cups': 'cup',
+  'pints': 'pint',
+  'unit': 'units',
+  'unit(s)': 'units',
+  'pcs': 'units',
+  'pc': 'units',
+  'piece': 'units',
+  'pieces': 'units',
+  'piece(s)': 'units',
+  'count': 'units',
+  'each': 'units',
+  'ea': 'units',
+  'centimetre': 'cm',
+  'centimetres': 'cm',
+  'centimeter': 'cm',
+  'centimeters': 'cm',
+  'cloves': 'clove',
+  'pinches': 'pinch',
+  'dashes': 'dash',
+  'knobs': 'knob',
+  'handfuls': 'handful',
+  'sprigs': 'sprig',
+  'splashes': 'splash',
+  'bunches': 'bunch',
+  'packs': 'pack',
+  'packet': 'pack',
+  'packets': 'pack',
+  'packet(s)': 'pack',
+  'pack(s)': 'pack',
+  'bottles': 'bottle',
+  'bottle(s)': 'bottle',
+  'bags': 'bag',
+  'bag(s)': 'bag',
+  'boxes': 'box',
+  'box(es)': 'box',
 };
 
-/// Density table (g per ml) for volume -> mass conversions when an
-/// ingredient's canonical unit is 'g'.
+/// Every known unit: how many of its base unit one of it is. Units convert when they share a base (or, between
+/// `g` and `ml`, when the ingredient has a density); a named unit or container is its own base.
+const Map<String, ({double factor, String base})> _units = {
+  'g': (factor: 1, base: 'g'),
+  'kg': (factor: 1000, base: 'g'),
+  'oz': (factor: 28.35, base: 'g'),
+  'lb': (factor: 453.6, base: 'g'),
+  'ml': (factor: 1, base: 'ml'),
+  'l': (factor: 1000, base: 'ml'),
+  'tsp': (factor: 4.92892, base: 'ml'),
+  'tbsp': (factor: 14.7868, base: 'ml'),
+  'fl oz': (factor: 29.57, base: 'ml'),
+  'cup': (factor: 236.59, base: 'ml'),
+  'pint': (factor: 568, base: 'ml'),
+  'units': (factor: 1, base: 'units'),
+  'cm': (factor: 1, base: 'cm'),
+  'clove': (factor: 1, base: 'clove'),
+  'pinch': (factor: 1, base: 'pinch'),
+  'dash': (factor: 1, base: 'dash'),
+  'knob': (factor: 1, base: 'knob'),
+  'handful': (factor: 1, base: 'handful'),
+  'sprig': (factor: 1, base: 'sprig'),
+  'splash': (factor: 1, base: 'splash'),
+  'bunch': (factor: 1, base: 'bunch'),
+  'pack': (factor: 1, base: 'pack'),
+  'bottle': (factor: 1, base: 'bottle'),
+  'bag': (factor: 1, base: 'bag'),
+  'box': (factor: 1, base: 'box'),
+};
+
+/// Density (g per ml) for volume <-> mass conversions, by ingredient name.
 const Map<String, double> _ingredientDensity = {
+  'butter': 0.959,
+  'unsalted butter': 0.959,
+  'salted butter': 0.959,
+  'flour': 0.593,
   'plain flour': 0.593,
-  'bread flour': 0.593,
+  'all-purpose flour': 0.593,
   'self-raising flour': 0.593,
+  'bread flour': 0.593,
+  'sugar': 0.845,
   'caster sugar': 0.845,
   'granulated sugar': 0.845,
-  'icing sugar': 0.561,
+  'white sugar': 0.845,
   'brown sugar': 0.845,
+  'icing sugar': 0.561,
   'cocoa powder': 0.469,
   'baking soda': 1.08,
   'baking powder': 0.9,
   'rice': 0.888,
+  'basmati rice': 0.888,
+  'long grain rice': 0.888,
+  'white rice': 0.888,
   'oats': 0.41,
   'rolled oats': 0.41,
   'honey': 1.42,
@@ -80,13 +148,19 @@ const Map<String, double> _ingredientDensity = {
   'water': 1.0,
 };
 
-/// The canonical unit a newly-resolved ingredient should normalise into, derived from the first unit it was
-/// added under (see `IngredientsRepository.resolveOrCreate`). A recognised mass/volume unit resolves to its base
-/// (`'g'`/`'ml'`); an unrecognised count-based unit becomes canonical verbatim, so a later unconvertible add
-/// fails loudly (see `PantryRepository._upsert`).
-String canonicalUnitFor(String unit) {
+/// The one spelling of [unit]: trimmed, lowercased and with synonyms folded. An unknown unit passes through.
+String _spellingOf(String unit) {
   final normalized = unit.toLowerCase().trim();
-  return _unitConversions[normalized]?.to ?? normalized;
+  return _unitAliases[normalized] ?? normalized;
+}
+
+/// The canonical unit a newly-resolved ingredient should normalise into, derived from the first unit it was
+/// added under (see `IngredientsRepository.resolveOrCreate`). A mass or volume unit resolves to `'g'`/`'ml'`, a
+/// count to `'units'` and a named unit to itself; an unknown unit becomes canonical verbatim, so a later
+/// unconvertible add fails loudly (see `PantryRepository._upsert`).
+String canonicalUnitFor(String unit) {
+  final spelling = _spellingOf(unit);
+  return _units[spelling]?.base ?? spelling;
 }
 
 enum NormalizeSource { identity, lookup, density }
@@ -103,55 +177,52 @@ class NormalizeResult {
   final NormalizeSource source;
 }
 
-/// Converts `quantity`/`unit` into `canonicalUnit`, using the density table
-/// for volume<->mass conversions keyed by `canonicalName`. Returns null when
-/// no conversion path exists (caller falls back to the raw quantity/unit).
+/// Converts `quantity`/`unit` into `canonicalUnit`, which may be any unit, using the density table for
+/// volume<->mass conversions keyed by `canonicalName`. The result's unit is `canonicalUnit` in its one spelling.
+/// Returns null when no conversion path exists (caller falls back to the raw quantity/unit).
 NormalizeResult? normalizeUnit({
   required double quantity,
   required String unit,
   required String? canonicalUnit,
   required String canonicalName,
 }) {
-  final normalizedUnit = unit.toLowerCase().trim();
-
-  if (canonicalUnit == null || normalizedUnit == canonicalUnit) {
+  final from = _spellingOf(unit);
+  final to = canonicalUnit == null ? from : _spellingOf(canonicalUnit);
+  if (from == to) {
     return NormalizeResult(
       quantity: quantity,
-      unit: canonicalUnit ?? normalizedUnit,
+      unit: to,
       source: NormalizeSource.identity,
     );
   }
 
-  final conv = _unitConversions[normalizedUnit];
-  if (conv != null) {
-    if (conv.to == canonicalUnit) {
-      return NormalizeResult(
-        quantity: quantity * conv.factor,
-        unit: canonicalUnit,
-        source: NormalizeSource.lookup,
-      );
-    }
-    if (conv.to == 'ml' && canonicalUnit == 'g') {
-      final density = _ingredientDensity[canonicalName.toLowerCase()];
-      if (density != null) {
-        return NormalizeResult(
-          quantity: quantity * conv.factor * density,
-          unit: 'g',
-          source: NormalizeSource.density,
-        );
-      }
-    }
-    if (conv.to == 'g' && canonicalUnit == 'ml') {
-      final density = _ingredientDensity[canonicalName.toLowerCase()];
-      if (density != null) {
-        return NormalizeResult(
-          quantity: (quantity * conv.factor) / density,
-          unit: 'ml',
-          source: NormalizeSource.density,
-        );
-      }
-    }
+  final source = _units[from];
+  final target = _units[to];
+  if (source == null || target == null) return null;
+
+  final baseQuantity = quantity * source.factor;
+  if (source.base == target.base) {
+    return NormalizeResult(
+      quantity: baseQuantity / target.factor,
+      unit: to,
+      source: NormalizeSource.lookup,
+    );
   }
 
-  return null;
+  final density =
+      _ingredientDensity[canonicalName.split(',').first.trim().toLowerCase()];
+  if (density == null) return null;
+  final double converted;
+  if (source.base == 'ml' && target.base == 'g') {
+    converted = baseQuantity * density;
+  } else if (source.base == 'g' && target.base == 'ml') {
+    converted = baseQuantity / density;
+  } else {
+    return null;
+  }
+  return NormalizeResult(
+    quantity: converted / target.factor,
+    unit: to,
+    source: NormalizeSource.density,
+  );
 }

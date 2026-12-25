@@ -148,16 +148,28 @@ void main() {
         },
       );
 
-      test('an unrecognised, count-based unit becomes the canonical unit '
-          'verbatim', () async {
+      test('a count spelling sets canonicalUnit to units', () async {
         final ingredient = await repository.resolveOrCreate(
           canonicalName: 'lemon',
           groupId: 'fruit',
-          unit: 'unit',
+          unit: 'pcs',
         );
 
-        expect(ingredient.canonicalUnit, 'unit');
+        expect(ingredient.canonicalUnit, 'units');
       });
+
+      test(
+        'an unrecognised unit becomes the canonical unit verbatim',
+        () async {
+          final ingredient = await repository.resolveOrCreate(
+            canonicalName: 'lettuce',
+            groupId: 'fruit',
+            unit: 'head',
+          );
+
+          expect(ingredient.canonicalUnit, 'head');
+        },
+      );
 
       test('no unit given leaves canonicalUnit null', () async {
         final ingredient = await repository.resolveOrCreate(

@@ -240,8 +240,16 @@ void main() {
 
   group('every count spelling is one unit', () {
     const spellings = <String>[
-      'pcs', 'pc', 'piece', 'pieces', 'unit', 'units', 'unit(s)', 'count',
-      'each', 'ea',
+      'pcs',
+      'pc',
+      'piece',
+      'pieces',
+      'unit',
+      'units',
+      'unit(s)',
+      'count',
+      'each',
+      'ea',
     ];
     for (final from in spellings) {
       test(from, () {
