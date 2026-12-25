@@ -249,3 +249,42 @@ def test_the_token_limit_grows_with_the_receipt() -> None:
     assert reply_token_limit(line_count=12) < reply_token_limit(line_count=40) <= 8_192
     assert reply_token_limit(line_count=0) >= 512
     assert reply_token_limit(line_count=500) == 8_192
+
+
+def test_the_token_limit_has_room_to_spare_for_a_line_with_every_field() -> None:
+    line = ParsedIngredient(
+        name="extra mature cheddar cheese",
+        quantity=1234.5,
+        unit="units",
+        unit_price=0.0123456789,
+        confidence=0.95,
+        category="dairy",
+        ingredient_group="dairy",
+        size_estimated=True,
+    ).model_dump_json(indent=2, exclude={"food_group"})
+    tokens = len(line) / 3  # a pessimistic three characters a token
+
+    assert 2 * tokens <= reply_token_limit(line_count=2) - reply_token_limit(line_count=1)
+
+
+def test_a_described_purchase_with_an_unusable_quantity_still_answers(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    reply = '{"items": [{"name": "sausages", "quantity": NaN, "unit": "g", "confidence": 0.9}]}'
+    llm_router = MagicMock()
+    llm_router.invoke.side_effect = lambda *_, **__: ScanResponse.model_validate_json(reply)
+    app.dependency_overrides[get_llm_router] = lambda: llm_router
+
+    response = client.post("/receipts/describe", headers=auth_headers, json={"text": "a pack of sausages"})
+
+    assert response.status_code == 200
+    [item] = response.json()["items"]
+    assert (item["quantity"], item["unit"], item["size_estimated"]) == (1, "units", False)
+
+
+def test_a_described_purchase_is_asked_at_temperature_zero() -> None:
+    llm_router = MagicMock()
+
+    describe_purchase(DescribeRequest(text="a pack of sausages"), llm_router=llm_router)
+
+    assert llm_router.invoke.call_args.kwargs["temperature"] == 0
