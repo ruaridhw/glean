@@ -3,6 +3,7 @@ from __future__ import annotations
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema  # noqa: TC002 - Pydantic reads the annotation at runtime
 
 from glean.receipts.schemas import ParsedIngredient
 
@@ -46,6 +47,9 @@ class ShoppingProposalItem(ParsedIngredient):
     unit: ShoppingUnit = Field(
         description='Practical shopping unit; use "units" for a plain count or when no amount was given.'
     )
+
+    # A receipt-scan flag: kept out of the schema the model is sent and out of the response.
+    size_estimated: SkipJsonSchema[bool] = Field(default=False, exclude=True)
 
     # Inactive for shopping parses: a model-supplied price can't be attributed to a store or date,
     # so it is always null. Re-enable (drop the validator) only when pricing attribution exists.

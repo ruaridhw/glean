@@ -1,4 +1,5 @@
 # backend/src/glean/receipts/schemas.py
+import math
 from typing import Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
@@ -69,6 +70,15 @@ class ParsedIngredient(BaseModel):
         default=None,
         description="Ingredient group from the catalogue's fixed list; null only when genuinely unclassifiable.",
     )
+    size_estimated: bool = Field(
+        default=False,
+        description="True when no size was printed or stated and the quantity is an estimate of the usual pack.",
+    )
+
+    @field_validator("size_estimated", mode="before")
+    @classmethod
+    def _null_is_not_estimated(cls, value: object) -> object:
+        return False if value is None else value
 
     @field_validator("ingredient_group", mode="before")
     @classmethod
@@ -105,6 +115,12 @@ class ParsedIngredient(BaseModel):
         logger.warning("llm returned out-of-taxonomy ingredient category", extra={"category": value})
         return None
 
+    @model_validator(mode="after")
+    def _a_counted_item_is_not_estimated(self) -> Self:
+        if self.unit == "units":
+            self.size_estimated = False
+        return self
+
     @computed_field(
         return_type=str,
         description='Food group derived from the ingredient group (else category); "other" when neither is set.',
@@ -122,12 +138,30 @@ class ParsedIngredient(BaseModel):
         return INGREDIENT_CATEGORY_FOOD_GROUPS.get(self.category, "other")
 
 
+def _is_positive(number: float) -> bool:
+    return math.isfinite(number) and number > 0
+
+
 class ScanResponse(BaseModel):
     """Receipt scan or purchase-description parse result containing parsed ingredients."""
 
     model_config = ConfigDict(extra="forbid")
 
     items: list[ParsedIngredient] = Field(description="Parsed grocery ingredients extracted from the user input.")
+
+    @model_validator(mode="after")
+    def _replace_unusable_numbers(self) -> Self:
+        """One impossible number must not fail the whole scan, nor reach the pantry. An item with no usable quantity
+        stays, as one unit at zero confidence so the app asks for it to be checked."""
+        for item in self.items:
+            if not _is_positive(item.quantity):
+                logger.warning("llm returned an unusable quantity", extra={"quantity": str(item.quantity)})
+                item.quantity, item.unit, item.unit_price = 1, "units", None
+                item.confidence, item.size_estimated = 0.0, False
+            if item.unit_price is not None and not _is_positive(item.unit_price):
+                logger.warning("llm returned an unusable unit price", extra={"unit_price": str(item.unit_price)})
+                item.unit_price = None
+        return self
 
 
 class DescribeRequest(BaseModel):
