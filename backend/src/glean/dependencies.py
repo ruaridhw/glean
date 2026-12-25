@@ -2,16 +2,17 @@ import json
 import urllib.request
 from collections.abc import Mapping
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Any
 
+import jwt  # noqa: TID251
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
 from pydantic import SecretStr
 
 from glean.config import Settings, get_settings
 from glean.decisions import DecisionClient
 from glean.llm import LLMRouter
+from glean.observability import logger
 
 security = HTTPBearer(auto_error=False)
 
@@ -42,6 +43,34 @@ def _get_jwks(aws_region: str, user_pool_id: str) -> dict:
         return json.loads(resp.read())
 
 
+def _decode_cognito_token(token: str, key: dict, *, audience: str, issuer: str) -> dict[str, Any]:
+    """The claims of an RS256 token that `key` signed, from `issuer`, in date, and naming a subject.
+
+    Cognito access tokens, which the app sends, carry no `aud`, so the audience is checked only when a token has one.
+    """
+    claims = jwt.decode(
+        token,
+        jwt.PyJWK.from_dict(key, algorithm="RS256"),
+        algorithms=["RS256"],
+        issuer=issuer,
+        # Both are checked below: PyJWT would require `aud`, and refuse an `iat` ahead of our clock.
+        options={"require": ["sub"], "verify_aud": False, "verify_iat": False},
+    )
+    if "aud" in claims:
+        audiences = claims["aud"] if isinstance(claims["aud"], list) else [claims["aud"]]
+        if audience not in audiences or not all(isinstance(name, str) for name in audiences):
+            raise jwt.InvalidAudienceError("Invalid audience")
+    if "iat" in claims:
+        try:
+            int(claims["iat"])
+        except (TypeError, ValueError) as exc:
+            raise jwt.InvalidIssuedAtError("Issued-at is not a number") from exc
+    # An ID token bound to an access token cannot be checked without that token.
+    if "at_hash" in claims:
+        raise jwt.InvalidTokenError("Unverifiable at_hash")
+    return claims
+
+
 def verify_cognito_token(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),  # noqa: B008
@@ -70,19 +99,19 @@ def verify_cognito_token(
                 detail="Unknown signing key",
             )
 
-        payload = jwt.decode(
+        payload = _decode_cognito_token(
             token,
             key,
-            algorithms=["RS256"],
             audience=settings.cognito_app_client_id,
-            issuer=(f"https://cognito-idp.{settings.aws_region}.amazonaws.com/{settings.cognito_user_pool_id}"),
+            issuer=f"https://cognito-idp.{settings.aws_region}.amazonaws.com/{settings.cognito_user_pool_id}",
         )
         user_sub: str = payload["sub"]
         request.state.user_sub = user_sub
         return user_sub
 
-    except JWTError as exc:
+    except jwt.PyJWTError as exc:
+        logger.info("Token refused", extra={"reason": type(exc).__name__})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(exc),
+            detail="Invalid token",
         ) from exc

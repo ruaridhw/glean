@@ -5,23 +5,23 @@ requires-python = ">=3.13"
 dependencies = [
     "fastapi[standard]>=0.135.3,<1",
     "mangum>=0.21.0,<1",
-    "pydantic-settings>=2.13.1,<3",
+    "pydantic-settings>=2.14.2,<3",
     "aws-lambda-powertools>=3.27.0,<4",
-    "python-jose[cryptography]>=3.5.0,<4",
     "slowapi>=0.1.9,<1",
     "boto3>=1.42.85,<2",
     "aws-xray-sdk>=2.15.0,<3",
-    "python-multipart>=0.0.24,<1",
+    "python-multipart>=0.0.31,<1",
     "httpx>=0.28.1,<1",
     "langchain-openrouter>=0.2.0,<1",
     "langgraph>=1.2.16,<2",
     "langgraph-checkpoint-aws>=1.2.6,<2",
-    "langsmith>=0.7.0,<1",
+    "langsmith>=0.8.18,<1",
     "beautifulsoup4>=4.14.3,<5",
     "pydantic>=2.12.5",
     "limits>=5.8,<6",
     # Read by scripts/local_async_bootstrap.py, which builds the local Docker stack from template.yaml.
     "pyyaml>=6.0.3,<7",
+    "pyjwt[crypto]>=2.13,<3",
 ]
 
 [tool.pytest.ini_options]
@@ -69,6 +69,8 @@ per-file-ignores = { "tests/**" = ["S101", "S311", "PERF401"], "scripts/tests/**
 # `# noqa: TID251`, so neither lane is exempt from the other's ban. Tests, evals and dev scripts outside
 # src/ may still drive either library directly (the `!src/**` ignore above).
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
+"jose".msg = "python-jose has unfixed CVEs; glean.dependencies verifies tokens with PyJWT."
+"jwt".msg = "Only glean.dependencies verifies tokens; depend on verify_cognito_token instead."
 "langchain_core".msg = "Only glean.llm imports LangChain; call LLMRouter.invoke instead."
 "langchain_openrouter".msg = "Only glean.llm imports LangChain; call LLMRouter.invoke instead."
 "openrouter".msg = "Only glean.llm imports the OpenRouter SDK; call LLMRouter instead."
