@@ -134,11 +134,17 @@ class DiscoverResponse(BaseModel):
 
 
 @dataclass(frozen=True)
+class _Expiring:
+    name: str
+    days_left: int
+
+
+@dataclass(frozen=True)
 class _Match:
     """What the pantry says about one recipe."""
 
     # The soonest-to-go-off item it uses, among those going off within `USE_UP_DAYS`.
-    expiring: CompressedPantryItem | None
+    expiring: _Expiring | None
     have: int
     needed: int
 
@@ -258,12 +264,12 @@ def _pantry_matches(pantry: Sequence[CompressedPantryItem], recipes: Sequence[Re
                 needed += 1
                 have += bool(named[name])
         expiring = [
-            pantry[index]
+            _Expiring(pantry[index].name, days)
             for index in sorted(used)
-            if pantry[index].expires_in_days is not None and pantry[index].expires_in_days <= USE_UP_DAYS
+            if (days := pantry[index].expires_in_days) is not None and days <= USE_UP_DAYS
         ]
         matches[summary.external_id] = _Match(
-            expiring=min(expiring, key=lambda item: item.expires_in_days, default=None), have=have, needed=needed
+            expiring=min(expiring, key=lambda item: item.days_left, default=None), have=have, needed=needed
         )
     return matches
 
@@ -368,7 +374,7 @@ def _score(
 ) -> float:
     score = 0.0
     if match.expiring is not None:
-        days_left = max(match.expiring.expires_in_days, 0)
+        days_left = max(match.expiring.days_left, 0)
         score += _EXPIRY_WEIGHT * (0.5 + 0.5 * (USE_UP_DAYS + 1 - days_left) / (USE_UP_DAYS + 1))
     if match.needed:
         score += _PANTRY_WEIGHT * match.have / match.needed
@@ -418,7 +424,7 @@ def _reason(category: Category, kind: RecipeAttributes, match: _Match, taste: _T
     if category is Category.NOT_HAD_LATELY:
         return f"No {_not_had(kind, taste)} in six weeks"
     if match.expiring is not None:
-        return f"Uses your {match.expiring.name}, {_time_left(match.expiring.expires_in_days)}"
+        return f"Uses your {match.expiring.name}, {_time_left(match.expiring.days_left)}"
     if match.have >= 2 and match.have * 2 >= match.needed:
         return f"You have {match.have} of {match.needed} ingredients"
     if kind.cuisine in taste.liked_cuisines:
