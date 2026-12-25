@@ -26,6 +26,7 @@ import 'package:glean/data/providers/recipe_proposal.dart';
 import 'package:glean/data/repositories/plan_repository.dart'
     show GeneratedWeekCommit, PlanEntryState, SwappedEntrySnapshot;
 import 'package:glean/data/util/week.dart';
+import 'package:glean/logging/logging.dart';
 
 import '../compression.dart';
 import '../household_request.dart';
