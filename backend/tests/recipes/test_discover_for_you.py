@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import itertools
 import random
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
 
 from glean.recipes.attributes import ActiveTimeBucket, Cuisine, DishType, MainProtein, RecipeAttributes
+from glean.recipes.discover import discover
 
-from .test_discover import NOW, cooked, every_id, page, pantry, recipe
+from .test_discover import NOW, cooked, every_id, page, pantry, recipe, request
 
 if TYPE_CHECKING:
     from glean.recipes.search_index import RecipeSummary
@@ -294,3 +296,56 @@ def test_repeated_recent_likes_outrank_one_old_like():
     ids = every_id(summaries, attributes, cooked_history=history)
 
     assert ids.index("thai") < ids.index("italian")
+
+
+@pytest.mark.parametrize("category", ["for_you", "use_up", "quick", "because_you_liked", "not_had_lately"])
+@pytest.mark.parametrize("pause", [timedelta(seconds=7), timedelta(hours=9)])
+def test_time_passing_between_pages_neither_repeats_nor_skips_a_recipe(category, pause):
+    summaries, attributes = corpus()
+    fields = household(summaries, attributes) | {"category": category, "page_size": 50}
+    at_once = every_id(summaries, attributes, **fields)
+
+    paged, cursor, clock = [], None, NOW
+    while cursor is not None or not paged:
+        result = discover(
+            request(**fields, cursor=cursor),
+            summaries=summaries,
+            attributes=attributes,
+            dietary_excluded_ids=frozenset(),
+            now=clock,
+        )
+        paged += [item.external_id for item in result.items]
+        cursor, clock = result.next_cursor, clock + pause
+
+    assert paged == at_once
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_a_single_thumbs_up_does_not_steer_the_feed(seed):
+    # A new household: one rated meal, no tastes given, little in the pantry.
+    summaries, attributes = corpus()
+    fish = next(s.external_id for s in summaries if attributes[s.external_id].main_protein is MainProtein.FISH)
+    others = [s.external_id for s in summaries if attributes[s.external_id].main_protein is MainProtein.CHICKEN][:6]
+    history = [cooked(fish, 45, "up"), *(cooked(recipe_id, 10 + i) for i, recipe_id in enumerate(others))]
+
+    items = page(
+        summaries, attributes, page_size=20, seed=seed, cooked_history=history, pantry=[pantry("lime", 6)]
+    ).items
+
+    assert sum(item.reason.startswith("You liked") for item in items) <= 3
+    assert sum(attributes[item.external_id].main_protein is MainProtein.FISH for item in items) <= 6
+    for item in items:
+        if item.reason == "Something different":
+            assert attributes[item.external_id].main_protein is not MainProtein.FISH
+
+
+def test_repeated_thumbs_up_still_count():
+    summaries, attributes = corpus()
+    mexican = [s.external_id for s in summaries if attributes[s.external_id].cuisine is Cuisine.MEXICAN]
+
+    def share(likes: int) -> int:
+        history = [cooked(recipe_id, 43 + i, "up") for i, recipe_id in enumerate(mexican[:likes])]
+        items = page(summaries, attributes, page_size=30, cooked_history=history, pantry=[]).items
+        return sum(attributes[item.external_id].cuisine is Cuisine.MEXICAN for item in items)
+
+    assert share(5) > share(1)
