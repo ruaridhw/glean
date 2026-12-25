@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from glean.meal_plan.candidates import dietary_excluded_ids, recipe_attributes
 from glean.observability import logger
 from glean.recipe_api.client import RecipeApiClient, _iso_to_mins
 from glean.recipes import providers as recipe_providers
 from glean.recipes.corpus import RecipeCorpusStore
+from glean.recipes.discover import DiscoverRequest, DiscoverResponse, discover
 from glean.recipes.dynamo_corpus import RecipeTooLargeError
 from glean.recipes.schemas import (
     ImportUrlRequest,
@@ -20,8 +22,11 @@ from glean.recipes.stored import RecipeImportError, stored_from_recipe_api, stor
 # prefix, but recipe-api.com itself knows nothing about it, so any id we hand
 # back to the upstream client must have it stripped first.
 _RECIPE_API_ID_PREFIX = "recipeapi:"
+_EVERY_RECIPE = 1_000_000
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from pydantic import SecretStr
 
     from glean.llm import LLMRouter
@@ -74,6 +79,19 @@ def search_recipes(
         for r in api_response.data
     ]
     return RecipeSearchResponse(results=results, total=api_response.meta.total)
+
+
+def discover_recipes(request: DiscoverRequest, *, now: datetime) -> DiscoverResponse:
+    """One page of the browse feed, from the corpus's cached summaries and stored answers only."""
+    corpus = RecipeCorpusStore()
+    summaries, _ = corpus.search(per_page=_EVERY_RECIPE)
+    return discover(
+        request,
+        summaries=summaries,
+        attributes=recipe_attributes(corpus, summaries),
+        dietary_excluded_ids=dietary_excluded_ids(corpus, summaries, request.dietary_flags),
+        now=now,
+    )
 
 
 def get_recipe(recipe_id: str, *, recipe_api_base_url: str, recipe_api_key: SecretStr) -> RecipeOut:

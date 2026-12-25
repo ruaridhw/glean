@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -7,6 +8,7 @@ from glean.dependencies import get_llm_router, verify_cognito_token
 from glean.llm import LLMRouter
 from glean.rate_limit import enforce_ai_rate_limit
 from glean.recipes import service
+from glean.recipes.discover import DiscoverRequest, DiscoverResponse, InvalidCursor
 from glean.recipes.schemas import ImportUrlRequest, RecipeOut, RecipeSearchResponse
 
 router = APIRouter(prefix="/recipes", tags=["recipes"], dependencies=[Depends(verify_cognito_token)])
@@ -30,6 +32,14 @@ def search_recipes(
         page=page,
         per_page=per_page,
     )
+
+
+@router.post("/discover", response_model=DiscoverResponse)
+def discover_recipes(request: DiscoverRequest) -> DiscoverResponse:
+    try:
+        return service.discover_recipes(request, now=datetime.now(UTC))
+    except InvalidCursor as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/{recipe_id}", response_model=RecipeOut)

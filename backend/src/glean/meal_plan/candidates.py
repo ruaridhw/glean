@@ -548,16 +548,20 @@ def mentions_item(text: str, item_name: str) -> bool:
     modifier is part of the identity ("ground coriander" needs "ground"), and every word is compared as
     a set of plausible singulars, so "chillies" and "chilli" meet however the plural was formed.
     """
-    words = _item_words(text)
-    wanted = _item_words(item_name)
+    return words_mention(item_words(text), item_words(item_name))
+
+
+def item_words(text: str) -> tuple[frozenset[str], ...]:
+    """The words `mentions_item` compares, so a caller matching one name many times can split it once."""
+    return tuple(singular_forms(word) for word in _TOKEN_RE.findall(text.casefold()) if len(word) >= _MIN_TOKEN_LENGTH)
+
+
+def words_mention(words: Sequence[frozenset[str]], wanted: Sequence[frozenset[str]]) -> bool:
+    """`mentions_item` over words already split by `item_words`."""
     if not wanted:
         return False
     runs = range(len(words) - len(wanted) + 1)
     return any(all(words[start + offset] & word for offset, word in enumerate(wanted)) for start in runs)
-
-
-def _item_words(text: str) -> list[frozenset[str]]:
-    return [singular_forms(word) for word in _TOKEN_RE.findall(text.casefold()) if len(word) >= _MIN_TOKEN_LENGTH]
 
 
 # Plurals no suffix rule gets right. "-ves" is listed rather than ruled on: "cloves" is "clove".
