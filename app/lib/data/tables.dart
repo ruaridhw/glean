@@ -30,6 +30,7 @@ class Ingredients extends Table {
       text().nullable().references(IngredientGroups, #id)();
   TextColumn get catalogueItemId => text().nullable()();
   TextColumn get form => text().nullable()();
+  // Unused: how an amount is stored is decided from the pantry row and the catalogue.
   TextColumn get canonicalUnit => text().nullable()();
   BoolColumn get isStaple => boolean().withDefault(const Constant(false))();
   // The household's own choice of store section for this ingredient (a `StoreSection.dbValue`), or null to
