@@ -486,7 +486,7 @@
    "group": "root_veg",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 345
+    "units": 560
    }
   },
   {
@@ -727,7 +727,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -774,7 +774,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -785,7 +785,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -798,7 +798,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -809,7 +809,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -820,7 +820,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -847,7 +847,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -866,7 +866,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -918,7 +918,7 @@
    "group": "beans_and_pulses",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 400
    }
   },
   {
@@ -1029,7 +1029,7 @@
    "group": "fruit",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 175
+    "units": 300
    }
   },
   {
@@ -1098,7 +1098,7 @@
    "group": "fruit",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 260
+    "units": 435
    }
   },
   {
@@ -1133,7 +1133,7 @@
    "group": "fruit",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 200
+    "units": 425
    }
   },
   {
@@ -1231,7 +1231,7 @@
    "group": "fruit",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 240
+    "units": 410
    }
   },
   {
@@ -1250,7 +1250,7 @@
    "group": "fruit",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 210
+    "units": 410
    }
   },
   {
@@ -1705,7 +1705,7 @@
    "group": "fish_and_seafood",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 110
+    "units": 145
    }
   },
   {
@@ -1748,7 +1748,7 @@
    "group": "fish_and_seafood",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 90
+    "units": 120
    }
   },
   {
@@ -1784,7 +1784,7 @@
    "group": "fish_and_seafood",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 90
+    "units": 125
    }
   },
   {
@@ -1814,7 +1814,7 @@
    "group": "fish_and_seafood",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 30
+    "units": 50
    }
   },
   {
@@ -1853,7 +1853,7 @@
    "group": "fish_and_seafood",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 100
+    "units": 145
    }
   },
   {
@@ -1900,7 +1900,7 @@
    "group": "fish_and_seafood",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 170
+    "units": 213
    }
   },
   {
@@ -4704,7 +4704,7 @@
    "group": "root_veg",
    "form": "tinned_jarred",
    "stock_amount_per_unit": {
-    "units": 260
+    "units": 340
    }
   },
   {

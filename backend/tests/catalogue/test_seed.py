@@ -11,6 +11,7 @@ from glean.catalogue.groups import GROUPS, Form, GroupId, Kind, StockUnit, Track
 from glean.catalogue.models import CatalogueItem, CountUnit, Source, name_key
 from glean.catalogue.seed import SeedData, load_seed
 from glean.catalogue.store import InMemoryCatalogueStore
+from glean.recipes.ingredient_parser import parse_ingredient_text
 
 TEN_STAPLES = {
     "olive oil": GroupId.OILS_AND_FATS,
@@ -395,3 +396,11 @@ def test_every_piece_amount_is_a_plausible_size() -> None:
 
 def test_a_clove_is_a_small_part_of_a_bulb_of_garlic() -> None:
     assert by_name("garlic").stock_amount_per_unit == {CountUnit.UNITS: 50, CountUnit.CLOVE: 5}
+
+
+def test_a_tin_is_its_labelled_weight_because_that_is_what_recipes_quote() -> None:
+    parsed = parse_ingredient_text("1 x 400g tin chickpeas")
+    assert parsed is not None
+    chickpeas = next(item for item in seed().items if item.name == "tinned chickpeas")
+
+    assert (parsed.quantity, parsed.unit) == (chickpeas.stock_amount_per_unit[CountUnit.UNITS], "g")

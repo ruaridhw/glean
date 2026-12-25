@@ -71,8 +71,8 @@ class CatalogueItem(BaseModel):
     stock_amount_per_unit: dict[CountUnit, Annotated[float, Field(gt=0, allow_inf_nan=False)]] = Field(
         default_factory=dict,
         description="What one of each count unit comes to in the item's stock unit, e.g. grams in one onion or one "
-        "clove of garlic. A tin is its drained weight where it is drained, else its labelled weight. Only for items "
-        "counted in g or ml; empty where unknown or where 'one' is ambiguous.",
+        "clove of garlic. A tin is its labelled weight, which is what recipes quote, not its drained weight. Only for "
+        "items counted in g or ml; empty where unknown or where 'one' is ambiguous.",
     )
     source: Source = Field(description="Whether the item came from the seed or was added provisionally by an LLM.")
 
