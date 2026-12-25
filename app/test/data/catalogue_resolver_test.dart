@@ -335,6 +335,37 @@ void main() {
     },
   );
 
+  group('tracking mode of a household ingredient', () {
+    Future<Ingredient> ingredient({String? itemId, String? groupId}) => db
+        .into(db.ingredients)
+        .insertReturning(
+          IngredientsCompanion.insert(
+            canonicalName: 'thing',
+            catalogueItemId: Value(itemId),
+            groupId: Value(groupId),
+          ),
+        );
+
+    test('is the catalogue item\'s, with the household override', () async {
+      await syncItems([_item('cumin')]);
+      final row = await ingredient(itemId: 'cumin', groupId: 'poultry');
+
+      expect(await catalogue.trackingModeOf(row), 'presence');
+      await householdOverride('cumin', trackingMode: 'counted');
+      expect(await catalogue.trackingModeOf(row), 'counted');
+    });
+
+    test('is the ingredient group\'s without a held item', () async {
+      final row = await ingredient(itemId: 'unsynced', groupId: 'spices');
+
+      expect(await catalogue.trackingModeOf(row), 'presence');
+    });
+
+    test('is counted when nothing is known', () async {
+      expect(await catalogue.trackingModeOf(await ingredient()), 'counted');
+    });
+  });
+
   group('store section', () {
     test('is the household\'s override, else the section the item was synced '
         'with, else Other', () async {

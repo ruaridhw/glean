@@ -138,6 +138,14 @@ void main() {
       );
     });
 
+    test('rounds scaled amounts and writes spoon fractions', () {
+      String line(double quantity, String unit) => formatIngredientLine(
+        IngredientLine(canonicalName: 'cumin', quantity: quantity, unit: unit),
+      );
+      expect(line(1.5, 'tsp'), '1½tsp cumin');
+      expect(line(4.92892, 'ml'), '4.93ml cumin');
+    });
+
     test('omits empty quantity and unit for pantry basics', () {
       expect(
         formatIngredientLine(
