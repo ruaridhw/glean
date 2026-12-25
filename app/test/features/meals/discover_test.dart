@@ -539,9 +539,9 @@ void main() {
     backend.failures['for_you:0'] = 500;
     await openDiscover(tester);
 
-    expect(find.text('Search failed'), findsOneWidget);
+    expect(find.text('Could not load recipes'), findsOneWidget);
     expect(
-      find.text('Search failed because the server returned an error.'),
+      find.text('The server returned an error. Try again in a moment.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Try again'));
