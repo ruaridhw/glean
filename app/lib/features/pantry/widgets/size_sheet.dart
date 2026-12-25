@@ -157,6 +157,12 @@ class _SizeSheetState extends State<SizeSheet> {
     );
 
     return Card(
+      margin: EdgeInsets.only(bottom: tokens.spacing.sm),
+      // The sheet is the same colour as a card, so the edge is what parts one item from the next.
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.radius.lg),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
       child: Padding(
         padding: EdgeInsets.all(tokens.spacing.md),
         child: Column(
