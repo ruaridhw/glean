@@ -238,3 +238,4 @@ WRITABLE_PROFILE_FIELDS  # schemas.py, the fields an interview question may targ
 WritableProfileField  # schemas.py, the narrowed field enum the model schema uses
 _answers_belong_to_this_interview  # Pydantic model validator (InterviewRequest)
 question_for_turn  # schemas.py, the server's own question for a turn number
+on_llm_end  # llm.py, LangChain callback hook called by the framework
