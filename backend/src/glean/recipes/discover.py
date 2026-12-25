@@ -6,6 +6,11 @@ position in it.
 
 A recipe planning would refuse (dietary decisions, disliked ingredients, a thumbs down, cooked in the last
 six weeks) is in no category. Those rules, and the matching of pantry names to ingredients, are planning's own.
+
+"For you" is a blend. Each recipe is scored on several signals of comparable weight and has one leading reason,
+its signal furthest above the corpus's average. The feed is laid out so the leading reasons vary, with a
+"Something different" card now and then and the household's avoided cuisines after everything else. The other
+categories rank on their own, simpler score.
 """
 
 from __future__ import annotations
@@ -13,7 +18,10 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import statistics
+from collections import Counter, deque
 from dataclasses import dataclass
+from datetime import date, datetime  # noqa: TC003 -- the request model reads `date` at runtime
 from enum import StrEnum
 from functools import lru_cache
 from typing import TYPE_CHECKING
@@ -22,14 +30,13 @@ from pydantic import BaseModel, Field
 
 from glean.meal_plan.candidates import item_words, singular_forms, words_mention
 from glean.meal_plan.eligibility import CookedMeal, apply_recency_floor, recipe_history
-from glean.meal_plan.household import disliked_recipe_ids
+from glean.meal_plan.household import disliked_recipe_ids, loved_in, match_profile, profile_cuisines
 from glean.meal_plan.schemas import MAX_COOKED_HISTORY_ITEMS, CompressedPantryItem, CookedHistoryItem, PlanningProfile
 from glean.recipes.attributes import Cuisine, DishType, MainProtein, RecipeAttributes
 from glean.recipes.schemas import RecipeSearchResult
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
-    from datetime import datetime
 
     from glean.recipes.search_index import RecipeSummary
 
@@ -48,6 +55,43 @@ _LIKED_WEIGHT = 2.0
 _TIME_WEIGHT = 1.0
 # Large enough to reshuffle near-equal recipes between seeds, too small to lift one term over another.
 _JITTER = 0.5
+
+# The "for you" signals, each scoring up to its weight. Comparable, so that several good signals beat one extreme one.
+_BLEND_EXPIRY = 1.25
+_BLEND_STOCK = 1.0
+_BLEND_LIKED = 1.0
+_BLEND_FAVOURITE = 1.25
+_BLEND_LOVED = 1.0
+_BLEND_CUISINE = 0.75
+_BLEND_FRESH = 0.75
+# The time cap bites on a working evening (Monday to Thursday) far more than at the weekend.
+_BLEND_TIME_WEEKNIGHT = 1.25
+_BLEND_TIME_WEEKEND = 0.5
+_BLEND_JITTER = 0.2
+# A like halves in weight every six weeks; this much weight is worth half the signal.
+_LIKE_HALF_LIFE_DAYS = 42
+_LIKE_HALF_STRENGTH = 0.5
+# A shared protein says less about taste than a shared cuisine.
+_PROTEIN_LIKE = 0.8
+
+# Food this close to its date is what a recipe leads with, however many other recipes could say the same.
+_URGENT_LEAD_DAYS = 2
+
+# The "for you" layout. Expiring food leads one card in four at most, so any eight cards hold two at most.
+_EXPIRY_GAP = 3
+# A card is of reasonable quality, and may be taken over the best for variety, when it scores this share of the best.
+_REASONABLE_SHARE = 0.45
+# Each recent card with the same reason, or the same cuisine, costs a candidate this much.
+_REPEAT_PENALTY = 0.9
+_CUISINE_PENALTY = 0.4
+_REASON_WINDOW = 10
+_CUISINE_WINDOW = 6
+# One card in eight is a wildcard, at this position of each eight.
+_WILD_EVERY = 8
+_WILD_AT = 5
+# "Rarely cooked" is once or never, and means nothing before this many cooks are known.
+_WILD_MAX_COOKS = 1
+_WILD_MIN_HISTORY = 3
 
 # What a kitchen is assumed to hold: the app's seeded staples and their common spellings. They are left out of
 # "how much of this recipe do you have", which they would otherwise flatter.
@@ -108,7 +152,15 @@ class DiscoverRequest(BaseModel):
         default=None, ge=1, le=480, description="The household's time cap; recipes within it rank higher"
     )
     profile: PlanningProfile | None = Field(
-        default=None, description="The household profile; its disliked ingredients are never offered"
+        default=None,
+        description=(
+            "The household profile. Disliked ingredients are never offered; `for_you` also reads its favourite meals, "
+            "loved ingredients and liked and avoided cuisines"
+        ),
+    )
+    local_date: date | None = Field(
+        default=None,
+        description="The phone's local calendar date, as a meal-plan request sends it; null means the server's date",
     )
 
 
@@ -181,21 +233,25 @@ def discover(
         category: [s for s in eligible if _belongs(s, category, kinds[s.external_id], matches[s.external_id], taste)]
         for category in Category
     }
-    ranked = sorted(
-        members[request.category],
-        key=lambda s: (
-            -_score(request, s, kinds[s.external_id], matches[s.external_id], taste),
-            s.external_id,
-        ),
-    )
-    feed = _spread(ranked, kinds)
     end = start + request.page_size
-    return DiscoverResponse(
-        items=[
+    if request.category is Category.FOR_YOU:
+        blend = _Blend(request, eligible, summaries, attributes, kinds, matches, taste, now=now)
+        items = [_item(s, blend.reason(s, lead)) for s, lead in blend.feed(end)[start:]]
+    else:
+        ranked = sorted(
+            members[request.category],
+            key=lambda s: (
+                -_score(request, s, kinds[s.external_id], matches[s.external_id], taste),
+                s.external_id,
+            ),
+        )
+        items = [
             _item(s, _reason(request.category, kinds[s.external_id], matches[s.external_id], taste))
-            for s in feed[start:end]
-        ],
-        next_cursor=_cursor(request.category, end) if end < len(feed) else None,
+            for s in _spread(ranked, kinds)[start:end]
+        ]
+    return DiscoverResponse(
+        items=items,
+        next_cursor=_cursor(request.category, end) if end < len(members[request.category]) else None,
         categories=[
             DiscoverCategory(id=category, title=_title(category, taste)) for category in Category if members[category]
         ],
@@ -388,8 +444,345 @@ def _score(
         and kind.fits_time_cap(cap, total_time_mins=summary.total_time_mins)
     ):
         score += _TIME_WEIGHT
-    digest = hashlib.sha256(f"{request.seed}:{summary.external_id}".encode()).digest()
-    return score + _JITTER * int.from_bytes(digest[:6]) / 2**48
+    return score + _JITTER * _noise(request.seed, summary.external_id)
+
+
+def _noise(seed: int, recipe_id: str) -> float:
+    """A number in [0, 1) fixed by the seed and the recipe."""
+    return int.from_bytes(hashlib.sha256(f"{seed}:{recipe_id}".encode()).digest()[:6]) / 2**48
+
+
+class _Lead(StrEnum):
+    """What a "for you" card leads with. The order breaks ties between equally strong signals."""
+
+    EXPIRY = "expiry"
+    FAVOURITE = "favourite"
+    LOVED = "loved"
+    STOCK = "stock"
+    LIKED = "liked"
+    CUISINE = "cuisine"
+    TIME = "time"
+    FRESH = "fresh"
+    WILD = "wild"
+    NONE = "none"
+
+
+# The reasons that are the same words for every recipe that leads with them.
+_FIXED_REASONS = {_Lead.FAVOURITE: "One of your favourites", _Lead.WILD: "Something different"}
+
+
+@dataclass(frozen=True)
+class _Card:
+    summary: RecipeSummary
+    score: float
+    lead: _Lead
+
+
+class _Blend:
+    """The "for you" feed of one request."""
+
+    def __init__(
+        self,
+        request: DiscoverRequest,
+        eligible: Sequence[RecipeSummary],
+        summaries: Sequence[RecipeSummary],
+        attributes: Mapping[str, RecipeAttributes],
+        kinds: Mapping[str, RecipeAttributes],
+        matches: Mapping[str, _Match],
+        taste: _Taste,
+        *,
+        now: datetime,
+    ) -> None:
+        self._request = request
+        self._kinds = kinds
+        self._matches = matches
+        self._taste = taste
+        profile = request.profile or PlanningProfile()
+        self._profile = profile
+        self._matched = match_profile(
+            ((s.external_id, s.title, s.ingredient_names) for s in eligible),
+            disliked=(),
+            favourites=[(meal.text, meal.recipe_id) for meal in profile.favourite_meals],
+            loved=profile.loved_ingredients,
+            log=False,
+        )
+        self._liked, self._avoided = profile_cuisines(profile.cuisines_liked, profile.cuisines_avoided)
+        cooks = _known_cooks(request.cooked_history, summaries, now=now)
+        self._cuisine_likes, self._protein_likes = _like_strengths(cooks, attributes)
+        cooked_kinds = [attributes.get(recipe_id, RecipeAttributes()) for recipe_id, _days, _rating in cooks]
+        self._cooks = len(cooked_kinds)
+        self._cooked_cuisines = Counter(kind.cuisine for kind in cooked_kinds)
+        self._cooked_dishes = Counter(kind.dish_type for kind in cooked_kinds)
+        weekday = (request.local_date or now.date()).weekday()
+        self._time_weight = _BLEND_TIME_WEEKNIGHT if weekday < 4 else _BLEND_TIME_WEEKEND
+        self._cards = self._scored(eligible)
+
+    def _signals(self, summary: RecipeSummary) -> tuple[dict[_Lead, float], set[_Lead]]:
+        """What each signal adds to the recipe's score, and which of them are facts worth stating."""
+        kind = self._kinds[summary.external_id]
+        match = self._matches[summary.external_id]
+        values: dict[_Lead, float] = {}
+        if match.expiring is not None:
+            days_left = max(match.expiring.days_left, 0)
+            values[_Lead.EXPIRY] = _BLEND_EXPIRY * (0.5 + 0.5 * (USE_UP_DAYS + 1 - days_left) / (USE_UP_DAYS + 1))
+        if match.have:
+            values[_Lead.STOCK] = _BLEND_STOCK * match.have / match.needed
+        if summary.external_id in self._matched.favourite_ids:
+            values[_Lead.FAVOURITE] = _BLEND_FAVOURITE
+        if summary.external_id in self._matched.loved_ids:
+            values[_Lead.LOVED] = _BLEND_LOVED
+        if kind.cuisine in self._liked:
+            values[_Lead.CUISINE] = _BLEND_CUISINE
+        if strength := max(self._cuisine_like(kind), self._protein_like(kind)):
+            values[_Lead.LIKED] = _BLEND_LIKED * strength
+        if self._active_mins(summary, kind) is not None:
+            values[_Lead.TIME] = self._time_weight
+        facts = set(values)
+        if not (match.have >= 2 and match.have * 2 >= match.needed):
+            facts.discard(_Lead.STOCK)
+        if _not_had(kind, self._taste) is not None:
+            cuisine_new = kind.cuisine not in _NO_CUISINE and kind.cuisine not in self._taste.recent_cuisines
+            protein_new = kind.main_protein not in _NO_PROTEIN and kind.main_protein not in self._taste.recent_proteins
+            values[_Lead.FRESH] = _BLEND_FRESH * (0.6 * cuisine_new + 0.4 * protein_new)
+            facts.add(_Lead.FRESH)
+        return values, facts
+
+    def _scored(self, eligible: Sequence[RecipeSummary]) -> list[_Card]:
+        """Every eligible recipe with its score and leading reason, best first."""
+        signals = [self._signals(summary) for summary in eligible]
+        totals: Counter[_Lead] = Counter()
+        for values, _facts in signals:
+            totals.update(values)
+        average = {lead: total / len(eligible) for lead, total in totals.items()}
+        cards = [
+            _Card(
+                summary,
+                sum(values.values()) + _BLEND_JITTER * _noise(self._request.seed, summary.external_id),
+                self._lead(summary, values, facts, average),
+            )
+            for summary, (values, facts) in zip(eligible, signals, strict=True)
+        ]
+        return sorted(cards, key=lambda card: (-card.score, card.summary.external_id))
+
+    def _lead(
+        self,
+        summary: RecipeSummary,
+        values: Mapping[_Lead, float],
+        facts: Collection[_Lead],
+        average: Mapping[_Lead, float],
+    ) -> _Lead:
+        """The fact furthest above the corpus's average, unless the recipe uses food that is about to go off."""
+        expiring = self._matches[summary.external_id].expiring
+        if expiring is not None and expiring.days_left <= _URGENT_LEAD_DAYS and _Lead.FAVOURITE not in facts:
+            return _Lead.EXPIRY
+        order = list(_Lead)
+        return max(facts, key=lambda lead: (values[lead] - average[lead], -order.index(lead)), default=_Lead.NONE)
+
+    def feed(self, length: int) -> list[tuple[RecipeSummary, _Lead]]:
+        """The first `length` cards. Each is chosen from those before it alone, so a longer feed extends a shorter."""
+        avoided = [card for card in self._cards if self._kinds[card.summary.external_id].cuisine in self._avoided]
+        avoided_ids = {card.summary.external_id for card in avoided}
+        others = [card for card in self._cards if card.summary.external_id not in avoided_ids]
+        urgent = {
+            recipe_id
+            for recipe_id, match in self._matches.items()
+            if match.expiring is not None and match.expiring.days_left <= 1
+        }
+        layout = _Layout(self._kinds, urgent)
+        layout.extend(others, self._wildcards(others), length)
+        layout.extend(avoided, [], length)
+        return layout.feed
+
+    def _wildcards(self, cards: Sequence[_Card]) -> list[_Card]:
+        """The good recipes from a cuisine or dish type the household rarely or never cooks, best first."""
+        if not cards or self._cooks < _WILD_MIN_HISTORY:
+            return []
+        good = statistics.median(card.score for card in cards)
+        return [
+            _Card(card.summary, card.score, _Lead.WILD)
+            for card in cards
+            if card.score >= good and self._rarely_cooked(self._kinds[card.summary.external_id])
+        ]
+
+    def _rarely_cooked(self, kind: RecipeAttributes) -> bool:
+        cuisine = (
+            kind.cuisine not in _NO_CUISINE
+            and kind.cuisine not in self._liked
+            and self._cooked_cuisines[kind.cuisine] <= _WILD_MAX_COOKS
+        )
+        dish = kind.dish_type not in _NO_DISH and self._cooked_dishes[kind.dish_type] <= _WILD_MAX_COOKS
+        return cuisine or dish
+
+    def _cuisine_like(self, kind: RecipeAttributes) -> float:
+        return self._cuisine_likes.get(kind.cuisine, 0.0)
+
+    def _protein_like(self, kind: RecipeAttributes) -> float:
+        return _PROTEIN_LIKE * self._protein_likes.get(kind.main_protein, 0.0)
+
+    def _active_mins(self, summary: RecipeSummary, kind: RecipeAttributes) -> int | None:
+        """The recipe's hands-on minutes when it is known to fit the household's cap, else None."""
+        cap = self._request.max_active_time_mins
+        if cap is None or not kind.fits_time_cap(cap, total_time_mins=summary.total_time_mins):
+            return None
+        return kind.active_time_mins(summary.total_time_mins)
+
+    def reason(self, summary: RecipeSummary, lead: _Lead) -> str:
+        """The leading reason as a fact the household can check."""
+        kind = self._kinds[summary.external_id]
+        match = self._matches[summary.external_id]
+        if lead is _Lead.EXPIRY and (expiring := match.expiring) is not None:
+            return f"Uses your {expiring.name}, {_time_left(expiring.days_left)}"
+        match lead:
+            case _Lead.LOVED:
+                loved = loved_in(summary.ingredient_names, self._profile.loved_ingredients)[0]
+                return f"Uses {loved.strip().lower()}, which you love"
+            case _Lead.STOCK:
+                return f"You have {match.have} of {match.needed} ingredients"
+            case _Lead.LIKED:
+                return self._liked_reason(kind)
+            case _Lead.CUISINE:
+                return f"A cuisine you like: {_label(kind.cuisine)}"
+            case _Lead.TIME:
+                return self._time_reason(summary, kind)
+            case _Lead.FRESH:
+                return f"No {_not_had(kind, self._taste)} in six weeks"
+        return _FIXED_REASONS.get(lead, "")
+
+    def _liked_reason(self, kind: RecipeAttributes) -> str:
+        """The stronger of the two likes the recipe shares, and when it was last liked."""
+        if self._cuisine_like(kind) >= self._protein_like(kind):
+            return f"You liked {_label(kind.cuisine)} {_ago(self._taste.liked_cuisines[kind.cuisine])}"
+        protein = _label(kind.main_protein).lower()
+        return f"You liked {protein} {_ago(self._taste.liked_proteins[kind.main_protein])}"
+
+    def _time_reason(self, summary: RecipeSummary, kind: RecipeAttributes) -> str:
+        total, cap = summary.total_time_mins, self._request.max_active_time_mins
+        if total is not None and cap is not None and total <= cap:
+            return f"Ready in {total} minutes"
+        return f"Only {self._active_mins(summary, kind)} minutes hands-on"
+
+
+class _Layout:
+    """Cards in feed order: unlike neighbours, reasons that vary, expiring food spaced out, a wildcard at intervals."""
+
+    def __init__(self, kinds: Mapping[str, RecipeAttributes], urgent_ids: Collection[str]) -> None:
+        self._kinds = kinds
+        self._urgent_ids = urgent_ids
+        self._used: set[str] = set()
+        self.feed: list[tuple[RecipeSummary, _Lead]] = []
+
+    def extend(self, cards: Sequence[_Card], wildcards: Sequence[_Card], length: int) -> None:
+        """Add `cards`, best first, until the feed holds `length` or they run out."""
+        # One queue for each reason and cuisine, so that the best of every combination can be chosen from.
+        queues: dict[tuple[_Lead, Cuisine], deque[_Card]] = {}
+        for card in cards:
+            queues.setdefault((card.lead, self._kinds[card.summary.external_id].cuisine), deque()).append(card)
+        wild = deque(wildcards)
+        left = len(cards)
+        while left and len(self.feed) < length:
+            card = self._urgent(queues) or self._wildcard(wild) or self._next(queues)
+            self._used.add(card.summary.external_id)
+            self.feed.append((card.summary, card.lead))
+            left -= 1
+
+    def _head(self, queue: deque[_Card], *, unlike: bool) -> _Card | None:
+        """The best card of the queue not yet in the feed, and with `unlike` not like the card before."""
+        while queue and queue[0].summary.external_id in self._used:
+            queue.popleft()
+        before = self._kinds[self.feed[-1][0].external_id] if unlike and self.feed else None
+        for card in queue:
+            if card.summary.external_id in self._used:
+                continue
+            if before is None or not _alike(before, self._kinds[card.summary.external_id]):
+                return card
+        return None
+
+    def _urgent(self, queues: Mapping[tuple[_Lead, Cuisine], deque[_Card]]) -> _Card | None:
+        """The first slot goes to food that goes off within a day, when a card leads with it."""
+        if self.feed:
+            return None
+        urgent = (
+            card
+            for (lead, _cuisine), queue in queues.items()
+            if lead is _Lead.EXPIRY
+            for card in queue
+            if card.summary.external_id in self._urgent_ids
+        )
+        return max(urgent, key=lambda card: card.score, default=None)
+
+    def _wildcard(self, wild: deque[_Card]) -> _Card | None:
+        if len(self.feed) % _WILD_EVERY != _WILD_AT:
+            return None
+        return self._head(wild, unlike=True)
+
+    def _next(self, queues: Mapping[tuple[_Lead, Cuisine], deque[_Card]]) -> _Card:
+        recent = [lead for _summary, lead in self.feed[-_REASON_WINDOW:]]
+        expiry_waits = _Lead.EXPIRY in recent[-_EXPIRY_GAP:]
+        # Give up the expiry spacing before the rule on similar dishes, and both only when nothing else is left.
+        for unlike, spaced in ((True, True), (True, False), (False, True), (False, False)):
+            heads = [
+                card
+                for (lead, _cuisine), queue in queues.items()
+                if not (spaced and expiry_waits and lead is _Lead.EXPIRY)
+                if (card := self._head(queue, unlike=unlike)) is not None
+            ]
+            if heads:
+                break
+        best = max(card.score for card in heads)
+        before = recent[-1] if recent else None
+        varied = [
+            card
+            for card in heads
+            if (card.lead is not before or card.lead is _Lead.NONE) and card.score >= best * _REASONABLE_SHARE
+        ]
+        repeats = Counter(recent)
+        cuisines = Counter(self._kinds[summary.external_id].cuisine for summary, _lead in self.feed[-_CUISINE_WINDOW:])
+
+        def worth(card: _Card) -> float:
+            cuisine = self._kinds[card.summary.external_id].cuisine
+            same_cuisine = 0 if cuisine in _NO_CUISINE else cuisines[cuisine]
+            return card.score - _REPEAT_PENALTY * repeats[card.lead] - _CUISINE_PENALTY * same_cuisine
+
+        return max(varied or heads, key=worth)
+
+
+def _known_cooks(
+    rows: Sequence[CookedHistoryItem], summaries: Sequence[RecipeSummary], *, now: datetime
+) -> list[tuple[str, float, str | None]]:
+    """Each cook of a corpus recipe, as (recipe id, days ago, rating), matched by id or else by title."""
+    ids = {s.external_id for s in summaries}
+    by_title = {" ".join(s.title.split()).casefold(): s.external_id for s in summaries}
+    cooks = []
+    for row in rows:
+        recipe_id = row.recipe_id or by_title.get(" ".join(row.title.split()).casefold())
+        if recipe_id in ids:
+            cooks.append((recipe_id, max((now - row.cooked_at).total_seconds() / 86_400, 0.0), row.rating))
+    return cooks
+
+
+def _like_strengths(
+    cooks: Sequence[tuple[str, float, str | None]], attributes: Mapping[str, RecipeAttributes]
+) -> tuple[dict[Cuisine, float], dict[MainProtein, float]]:
+    """How strongly each cuisine and protein is liked, from 0 towards 1: recent and repeated thumbs up count more."""
+    # Oldest first, so the newest rating of a recipe is the one kept.
+    latest = {
+        recipe_id: rating for recipe_id, _days, rating in sorted(cooks, key=lambda cook: -cook[1]) if rating is not None
+    }
+    cuisines: Counter[Cuisine] = Counter()
+    proteins: Counter[MainProtein] = Counter()
+    for recipe_id, days, rating in cooks:
+        if rating != "up" or latest[recipe_id] != "up":
+            continue
+        kind = attributes.get(recipe_id, RecipeAttributes())
+        weight = 0.5 ** (days / _LIKE_HALF_LIFE_DAYS)
+        if kind.cuisine not in _NO_CUISINE:
+            cuisines[kind.cuisine] += weight
+        if kind.main_protein not in _NO_PROTEIN:
+            proteins[kind.main_protein] += weight
+    return (
+        {cuisine: total / (total + _LIKE_HALF_STRENGTH) for cuisine, total in cuisines.items()},
+        {protein: total / (total + _LIKE_HALF_STRENGTH) for protein, total in proteins.items()},
+    )
 
 
 def _spread(ranked: Sequence[RecipeSummary], kinds: Mapping[str, RecipeAttributes]) -> list[RecipeSummary]:

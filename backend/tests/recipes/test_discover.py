@@ -140,26 +140,24 @@ def test_the_best_matches_stay_on_top_whatever_the_seed(seed):
     assert ids[:2] == ["expiring", "stocked"]
 
 
-def test_the_scoring_terms_rank_in_their_order_of_weight():
+def test_several_good_signals_beat_one_extreme_one():
     summaries = [
-        recipe("expiring", "salmon", "a1", "a2", "a3", "a4"),
-        recipe("stocked", "rice", "leek"),
-        recipe("liked", "b1", "b2", mins=90),
-        recipe("quick", "c1", "c2", mins=20),
+        recipe("expiring", "salmon", "a1", "a2", "a3", "a4", mins=90),
+        recipe("rounded", "rice", "leek", mins=20),
         recipe("none", "d1", "d2", mins=90),
         recipe("history", "e1", mins=90),
     ]
-    attributes = {"liked": attrs(Cuisine.THAI), "history": attrs(Cuisine.THAI)}
+    attributes = {"rounded": attrs(Cuisine.THAI), "history": attrs(Cuisine.THAI)}
 
     ids = every_id(
         summaries,
         attributes,
-        pantry=[pantry("salmon", 7), pantry("rice"), pantry("leek")],
+        pantry=[pantry("salmon", 3), pantry("rice"), pantry("leek")],
         cooked_history=[cooked("history", 10, "up")],
         max_active_time_mins=30,
     )
 
-    assert ids == ["expiring", "stocked", "liked", "quick", "none"]
+    assert ids == ["rounded", "expiring", "none"]
 
 
 @pytest.mark.parametrize(
