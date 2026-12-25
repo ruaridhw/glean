@@ -14,6 +14,7 @@ import '../models/store_section.dart';
 import 'catalogue_repository.dart';
 import 'ingredients_repository.dart';
 import '../util/recipe_servings.dart';
+import '../util/quantity_format.dart';
 import '../util/unit_normalization.dart';
 
 class ShoppingRepository {
@@ -199,6 +200,8 @@ class ShoppingRepository {
         ),
       );
     }
+    // Judged once merged, since shortfalls too small to show can add up to one that does.
+    counted.removeWhere((item) => readsAsZero(item.quantity!));
     result
       ..addAll(counted)
       ..addAll(presence.values);
