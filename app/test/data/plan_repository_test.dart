@@ -605,7 +605,7 @@ void main() {
             now: DateTime(2026, 1, 6),
           );
           var pantry = await pantryRepository.watchAll(userId).first;
-          expect(pantry.single.quantity, 0);
+          expect(pantry, isEmpty);
 
           await repository.undoCooked(
             entryId: entryId,
@@ -768,6 +768,236 @@ void main() {
           expect(pantry.lastUsedAt, isNull);
         },
       );
+    });
+
+    group('cooking a pantry row away, and undoing it', () {
+      final bought = DateTime(2026, 1, 1);
+      final week = startOfWeek(DateTime(2026, 1, 5));
+
+      Future<void> stock(
+        String name,
+        double quantity,
+        String unit, {
+        String? groupId,
+        double? unitPrice,
+        DateTime? now,
+      }) => pantryRepository.addItem(
+        userId: userId,
+        name: name,
+        quantity: quantity,
+        unit: unit,
+        groupId: groupId,
+        unitPrice: unitPrice,
+        now: now ?? bought,
+      );
+
+      Future<int> planned(List<(String, double, String)> lines) async {
+        final recipeId = await createRecipe(
+          'Dinner',
+          ingredients: [
+            for (final (name, quantity, unit) in lines)
+              SaveRecipeIngredient(
+                canonicalName: name,
+                quantity: quantity,
+                unit: unit,
+              ),
+          ],
+        );
+        return repository.addEntry(
+          userId: userId,
+          recipeId: recipeId,
+          recipeTitle: 'Dinner',
+          servings: 1,
+          plannedDate: week,
+        );
+      }
+
+      Future<List<String>> cook(int entryId, [int day = 6]) =>
+          repository.markCooked(
+            entryId: entryId,
+            userId: userId,
+            now: DateTime(2026, 1, day),
+          );
+
+      Future<void> undo(int entryId) => repository.undoCooked(
+        entryId: entryId,
+        userId: userId,
+        now: DateTime(2026, 1, 20),
+      );
+
+      // Everything about the stock that Undo promises to bring back.
+      Future<List<Object?>> larder() async => [
+        for (final p in await pantryRepository.getAll(userId))
+          (
+            p.canonicalName,
+            p.quantity,
+            p.unit,
+            p.unitPrice,
+            p.expiryDate,
+            p.lastUsedAt,
+          ),
+      ];
+
+      Future<void> stockChicken() => stock(
+        'chicken breast',
+        500,
+        'g',
+        groupId: 'poultry',
+        unitPrice: 0.01,
+      );
+
+      test('a used-up row is removed, and Undo recreates it with its quantity, '
+          'unit, expiry, price and last-used date', () async {
+        await stockChicken();
+        await cook(await planned([('chicken breast', 100, 'g')]), 3);
+        final before = await larder();
+        final entryId = await planned([('chicken breast', 400, 'g')]);
+
+        await cook(entryId);
+        expect(await larder(), isEmpty);
+
+        await undo(entryId);
+        expect(await larder(), before);
+      });
+
+      test('floating-point residue does not keep a used-up row', () async {
+        await stock('soy sauce', 3, 'tbsp');
+        await cook(
+          await planned([
+            ('soy sauce', 0.1, 'tbsp'),
+            ('soy sauce', 0.2, 'tbsp'),
+            ('soy sauce', 2.7, 'tbsp'),
+          ]),
+        );
+
+        expect(await larder(), isEmpty);
+      });
+
+      test('a recipe that lists an ingredient twice undoes to the original '
+          'row', () async {
+        await stockChicken();
+        final before = await larder();
+        final entryId = await planned([
+          ('chicken breast', 200, 'g'),
+          ('chicken breast', 300, 'g'),
+        ]);
+
+        await cook(entryId);
+        await undo(entryId);
+
+        expect(await larder(), before);
+      });
+
+      for (final firstUndone in [0, 1]) {
+        test('two cooks that use a row up end where they started when cook '
+            '${firstUndone + 1} is undone first', () async {
+          await stockChicken();
+          final before = await larder();
+          final entries = [
+            await planned([('chicken breast', 200, 'g')]),
+            await planned([('chicken breast', 300, 'g')]),
+          ];
+          await cook(entries[0], 6);
+          await cook(entries[1], 7);
+          expect(await larder(), isEmpty);
+
+          await undo(entries[firstUndone]);
+          await undo(entries[1 - firstUndone]);
+
+          expect(await larder(), before);
+        });
+      }
+
+      test(
+        'Undo adds to a row bought again, keeping its expiry and price',
+        () async {
+          await stockChicken();
+          final entryId = await planned([('chicken breast', 500, 'g')]);
+          await cook(entryId);
+          await stock(
+            'chicken breast',
+            250,
+            'g',
+            groupId: 'poultry',
+            unitPrice: 0.02,
+            now: DateTime(2026, 1, 10),
+          );
+          final rebought = (await pantryRepository.getAll(userId)).single;
+
+          await undo(entryId);
+
+          final row = (await pantryRepository.getAll(userId)).single;
+          expect(row.quantity, 750);
+          expect(row.unitPrice, 0.02);
+          expect(row.expiryDate, rebought.expiryDate);
+        },
+      );
+
+      test(
+        'Undo converts the amount into the unit the row is in now',
+        () async {
+          await stock('mince', 500, 'g');
+          final entryId = await planned([('mince', 200, 'g')]);
+          await cook(entryId);
+          final row = (await pantryRepository.getAll(userId)).single;
+          // A row an older build stored in kilograms.
+          await db.customStatement(
+            "UPDATE pantry_items SET quantity = 0.3, unit = 'kg' "
+            'WHERE id = ${row.id}',
+          );
+
+          await undo(entryId);
+
+          final restored = (await pantryRepository.getAll(userId)).single;
+          expect(restored.quantity, closeTo(0.5, 1e-9));
+          expect(restored.unit, 'kg');
+        },
+      );
+
+      test(
+        'Undo leaves a row re-entered in an unconvertible unit alone',
+        () async {
+          await stock('mince', 500, 'g');
+          final entryId = await planned([('mince', 500, 'g')]);
+          await cook(entryId);
+          await stock('mince', 2, 'pack', now: DateTime(2026, 1, 10));
+          final before = await larder();
+
+          await undo(entryId);
+
+          expect(await larder(), before);
+        },
+      );
+
+      test('an ingredient whose units do not convert is left and named, while '
+          'the rest are deducted', () async {
+        await stock('brown sugar', 1, 'units');
+        await stock('chicken breast', 500, 'g', groupId: 'poultry');
+        await stock('smoked paprika', 1, 'units', groupId: 'spices');
+        final entryId = await planned([
+          ('brown sugar', 100, 'g'),
+          ('chicken breast', 200, 'g'),
+          ('smoked paprika', 5, 'g'),
+        ]);
+
+        // Spices are tracked by presence, so there is nothing to report.
+        expect(await cook(entryId), ['brown sugar']);
+
+        final pantry = {
+          for (final p in await pantryRepository.getAll(userId))
+            p.canonicalName: p.quantity,
+        };
+        expect(pantry, {
+          'brown sugar': 1,
+          'chicken breast': 300,
+          'smoked paprika': 1,
+        });
+        await undo(entryId);
+        expect(
+          (await pantryRepository.getAll(userId)).map((p) => p.quantity),
+          unorderedEquals([1, 500, 1]),
+        );
+      });
     });
 
     group('ratings', () {

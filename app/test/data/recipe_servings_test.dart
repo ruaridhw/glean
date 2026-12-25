@@ -88,7 +88,7 @@ void main() {
       );
       expect((await shopping.watchAll('owner').first).single.quantity, 75);
       await plan.markCooked(entryId: entry, userId: 'owner');
-      expect((await db.select(db.pantryItems).get()).single.quantity, 0);
+      expect(await db.select(db.pantryItems).get(), isEmpty);
       await plan.undoCooked(entryId: entry, userId: 'owner');
       expect((await db.select(db.pantryItems).get()).single.quantity, 175);
     },

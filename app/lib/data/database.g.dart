@@ -4410,6 +4410,29 @@ class $CookedAdjustmentsTable extends CookedAdjustments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _previousExpiryDateMeta =
+      const VerificationMeta('previousExpiryDate');
+  @override
+  late final GeneratedColumn<String> previousExpiryDate =
+      GeneratedColumn<String>(
+        'previous_expiry_date',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _previousUnitPriceMeta = const VerificationMeta(
+    'previousUnitPrice',
+  );
+  @override
+  late final GeneratedColumn<double> previousUnitPrice =
+      GeneratedColumn<double>(
+        'previous_unit_price',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4420,6 +4443,8 @@ class $CookedAdjustmentsTable extends CookedAdjustments
     unit,
     previousLastUsedAt,
     createdAt,
+    previousExpiryDate,
+    previousUnitPrice,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4502,6 +4527,24 @@ class $CookedAdjustmentsTable extends CookedAdjustments
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('previous_expiry_date')) {
+      context.handle(
+        _previousExpiryDateMeta,
+        previousExpiryDate.isAcceptableOrUnknown(
+          data['previous_expiry_date']!,
+          _previousExpiryDateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('previous_unit_price')) {
+      context.handle(
+        _previousUnitPriceMeta,
+        previousUnitPrice.isAcceptableOrUnknown(
+          data['previous_unit_price']!,
+          _previousUnitPriceMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4543,6 +4586,14 @@ class $CookedAdjustmentsTable extends CookedAdjustments
         DriftSqlType.string,
         data['${effectivePrefix}created_at'],
       )!,
+      previousExpiryDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}previous_expiry_date'],
+      ),
+      previousUnitPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}previous_unit_price'],
+      ),
     );
   }
 
@@ -4562,6 +4613,8 @@ class CookedAdjustment extends DataClass
   final String unit;
   final String? previousLastUsedAt;
   final String createdAt;
+  final String? previousExpiryDate;
+  final double? previousUnitPrice;
   const CookedAdjustment({
     required this.id,
     required this.userId,
@@ -4571,6 +4624,8 @@ class CookedAdjustment extends DataClass
     required this.unit,
     this.previousLastUsedAt,
     required this.createdAt,
+    this.previousExpiryDate,
+    this.previousUnitPrice,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4585,6 +4640,12 @@ class CookedAdjustment extends DataClass
       map['previous_last_used_at'] = Variable<String>(previousLastUsedAt);
     }
     map['created_at'] = Variable<String>(createdAt);
+    if (!nullToAbsent || previousExpiryDate != null) {
+      map['previous_expiry_date'] = Variable<String>(previousExpiryDate);
+    }
+    if (!nullToAbsent || previousUnitPrice != null) {
+      map['previous_unit_price'] = Variable<double>(previousUnitPrice);
+    }
     return map;
   }
 
@@ -4600,6 +4661,12 @@ class CookedAdjustment extends DataClass
           ? const Value.absent()
           : Value(previousLastUsedAt),
       createdAt: Value(createdAt),
+      previousExpiryDate: previousExpiryDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousExpiryDate),
+      previousUnitPrice: previousUnitPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousUnitPrice),
     );
   }
 
@@ -4619,6 +4686,12 @@ class CookedAdjustment extends DataClass
         json['previousLastUsedAt'],
       ),
       createdAt: serializer.fromJson<String>(json['createdAt']),
+      previousExpiryDate: serializer.fromJson<String?>(
+        json['previousExpiryDate'],
+      ),
+      previousUnitPrice: serializer.fromJson<double?>(
+        json['previousUnitPrice'],
+      ),
     );
   }
   @override
@@ -4633,6 +4706,8 @@ class CookedAdjustment extends DataClass
       'unit': serializer.toJson<String>(unit),
       'previousLastUsedAt': serializer.toJson<String?>(previousLastUsedAt),
       'createdAt': serializer.toJson<String>(createdAt),
+      'previousExpiryDate': serializer.toJson<String?>(previousExpiryDate),
+      'previousUnitPrice': serializer.toJson<double?>(previousUnitPrice),
     };
   }
 
@@ -4645,6 +4720,8 @@ class CookedAdjustment extends DataClass
     String? unit,
     Value<String?> previousLastUsedAt = const Value.absent(),
     String? createdAt,
+    Value<String?> previousExpiryDate = const Value.absent(),
+    Value<double?> previousUnitPrice = const Value.absent(),
   }) => CookedAdjustment(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -4656,6 +4733,12 @@ class CookedAdjustment extends DataClass
         ? previousLastUsedAt.value
         : this.previousLastUsedAt,
     createdAt: createdAt ?? this.createdAt,
+    previousExpiryDate: previousExpiryDate.present
+        ? previousExpiryDate.value
+        : this.previousExpiryDate,
+    previousUnitPrice: previousUnitPrice.present
+        ? previousUnitPrice.value
+        : this.previousUnitPrice,
   );
   CookedAdjustment copyWithCompanion(CookedAdjustmentsCompanion data) {
     return CookedAdjustment(
@@ -4675,6 +4758,12 @@ class CookedAdjustment extends DataClass
           ? data.previousLastUsedAt.value
           : this.previousLastUsedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      previousExpiryDate: data.previousExpiryDate.present
+          ? data.previousExpiryDate.value
+          : this.previousExpiryDate,
+      previousUnitPrice: data.previousUnitPrice.present
+          ? data.previousUnitPrice.value
+          : this.previousUnitPrice,
     );
   }
 
@@ -4688,7 +4777,9 @@ class CookedAdjustment extends DataClass
           ..write('amountDeducted: $amountDeducted, ')
           ..write('unit: $unit, ')
           ..write('previousLastUsedAt: $previousLastUsedAt, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('previousExpiryDate: $previousExpiryDate, ')
+          ..write('previousUnitPrice: $previousUnitPrice')
           ..write(')'))
         .toString();
   }
@@ -4703,6 +4794,8 @@ class CookedAdjustment extends DataClass
     unit,
     previousLastUsedAt,
     createdAt,
+    previousExpiryDate,
+    previousUnitPrice,
   );
   @override
   bool operator ==(Object other) =>
@@ -4715,7 +4808,9 @@ class CookedAdjustment extends DataClass
           other.amountDeducted == this.amountDeducted &&
           other.unit == this.unit &&
           other.previousLastUsedAt == this.previousLastUsedAt &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.previousExpiryDate == this.previousExpiryDate &&
+          other.previousUnitPrice == this.previousUnitPrice);
 }
 
 class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
@@ -4727,6 +4822,8 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
   final Value<String> unit;
   final Value<String?> previousLastUsedAt;
   final Value<String> createdAt;
+  final Value<String?> previousExpiryDate;
+  final Value<double?> previousUnitPrice;
   const CookedAdjustmentsCompanion({
     this.id = const Value.absent(),
     this.userId = const Value.absent(),
@@ -4736,6 +4833,8 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
     this.unit = const Value.absent(),
     this.previousLastUsedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.previousExpiryDate = const Value.absent(),
+    this.previousUnitPrice = const Value.absent(),
   });
   CookedAdjustmentsCompanion.insert({
     this.id = const Value.absent(),
@@ -4746,6 +4845,8 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
     required String unit,
     this.previousLastUsedAt = const Value.absent(),
     required String createdAt,
+    this.previousExpiryDate = const Value.absent(),
+    this.previousUnitPrice = const Value.absent(),
   }) : userId = Value(userId),
        mealPlanEntryId = Value(mealPlanEntryId),
        ingredientId = Value(ingredientId),
@@ -4761,6 +4862,8 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
     Expression<String>? unit,
     Expression<String>? previousLastUsedAt,
     Expression<String>? createdAt,
+    Expression<String>? previousExpiryDate,
+    Expression<double>? previousUnitPrice,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4772,6 +4875,9 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
       if (previousLastUsedAt != null)
         'previous_last_used_at': previousLastUsedAt,
       if (createdAt != null) 'created_at': createdAt,
+      if (previousExpiryDate != null)
+        'previous_expiry_date': previousExpiryDate,
+      if (previousUnitPrice != null) 'previous_unit_price': previousUnitPrice,
     });
   }
 
@@ -4784,6 +4890,8 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
     Value<String>? unit,
     Value<String?>? previousLastUsedAt,
     Value<String>? createdAt,
+    Value<String?>? previousExpiryDate,
+    Value<double?>? previousUnitPrice,
   }) {
     return CookedAdjustmentsCompanion(
       id: id ?? this.id,
@@ -4794,6 +4902,8 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
       unit: unit ?? this.unit,
       previousLastUsedAt: previousLastUsedAt ?? this.previousLastUsedAt,
       createdAt: createdAt ?? this.createdAt,
+      previousExpiryDate: previousExpiryDate ?? this.previousExpiryDate,
+      previousUnitPrice: previousUnitPrice ?? this.previousUnitPrice,
     );
   }
 
@@ -4824,6 +4934,12 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
     if (createdAt.present) {
       map['created_at'] = Variable<String>(createdAt.value);
     }
+    if (previousExpiryDate.present) {
+      map['previous_expiry_date'] = Variable<String>(previousExpiryDate.value);
+    }
+    if (previousUnitPrice.present) {
+      map['previous_unit_price'] = Variable<double>(previousUnitPrice.value);
+    }
     return map;
   }
 
@@ -4837,7 +4953,9 @@ class CookedAdjustmentsCompanion extends UpdateCompanion<CookedAdjustment> {
           ..write('amountDeducted: $amountDeducted, ')
           ..write('unit: $unit, ')
           ..write('previousLastUsedAt: $previousLastUsedAt, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('previousExpiryDate: $previousExpiryDate, ')
+          ..write('previousUnitPrice: $previousUnitPrice')
           ..write(')'))
         .toString();
   }
@@ -12498,6 +12616,8 @@ typedef $$CookedAdjustmentsTableCreateCompanionBuilder =
       required String unit,
       Value<String?> previousLastUsedAt,
       required String createdAt,
+      Value<String?> previousExpiryDate,
+      Value<double?> previousUnitPrice,
     });
 typedef $$CookedAdjustmentsTableUpdateCompanionBuilder =
     CookedAdjustmentsCompanion Function({
@@ -12509,6 +12629,8 @@ typedef $$CookedAdjustmentsTableUpdateCompanionBuilder =
       Value<String> unit,
       Value<String?> previousLastUsedAt,
       Value<String> createdAt,
+      Value<String?> previousExpiryDate,
+      Value<double?> previousUnitPrice,
     });
 
 final class $$CookedAdjustmentsTableReferences
@@ -12601,6 +12723,16 @@ class $$CookedAdjustmentsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get previousExpiryDate => $composableBuilder(
+    column: $table.previousExpiryDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get previousUnitPrice => $composableBuilder(
+    column: $table.previousUnitPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$MealPlanEntriesTableFilterComposer get mealPlanEntryId {
     final $$MealPlanEntriesTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -12687,6 +12819,16 @@ class $$CookedAdjustmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get previousExpiryDate => $composableBuilder(
+    column: $table.previousExpiryDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get previousUnitPrice => $composableBuilder(
+    column: $table.previousUnitPrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$MealPlanEntriesTableOrderingComposer get mealPlanEntryId {
     final $$MealPlanEntriesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -12764,6 +12906,16 @@ class $$CookedAdjustmentsTableAnnotationComposer
 
   GeneratedColumn<String> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get previousExpiryDate => $composableBuilder(
+    column: $table.previousExpiryDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get previousUnitPrice => $composableBuilder(
+    column: $table.previousUnitPrice,
+    builder: (column) => column,
+  );
 
   $$MealPlanEntriesTableAnnotationComposer get mealPlanEntryId {
     final $$MealPlanEntriesTableAnnotationComposer composer = $composerBuilder(
@@ -12853,6 +13005,8 @@ class $$CookedAdjustmentsTableTableManager
                 Value<String> unit = const Value.absent(),
                 Value<String?> previousLastUsedAt = const Value.absent(),
                 Value<String> createdAt = const Value.absent(),
+                Value<String?> previousExpiryDate = const Value.absent(),
+                Value<double?> previousUnitPrice = const Value.absent(),
               }) => CookedAdjustmentsCompanion(
                 id: id,
                 userId: userId,
@@ -12862,6 +13016,8 @@ class $$CookedAdjustmentsTableTableManager
                 unit: unit,
                 previousLastUsedAt: previousLastUsedAt,
                 createdAt: createdAt,
+                previousExpiryDate: previousExpiryDate,
+                previousUnitPrice: previousUnitPrice,
               ),
           createCompanionCallback:
               ({
@@ -12873,6 +13029,8 @@ class $$CookedAdjustmentsTableTableManager
                 required String unit,
                 Value<String?> previousLastUsedAt = const Value.absent(),
                 required String createdAt,
+                Value<String?> previousExpiryDate = const Value.absent(),
+                Value<double?> previousUnitPrice = const Value.absent(),
               }) => CookedAdjustmentsCompanion.insert(
                 id: id,
                 userId: userId,
@@ -12882,6 +13040,8 @@ class $$CookedAdjustmentsTableTableManager
                 unit: unit,
                 previousLastUsedAt: previousLastUsedAt,
                 createdAt: createdAt,
+                previousExpiryDate: previousExpiryDate,
+                previousUnitPrice: previousUnitPrice,
               ),
           withReferenceMapper: (p0) => p0
               .map(

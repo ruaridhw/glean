@@ -21,6 +21,7 @@ class GleanSnackBar {
     required String message,
     required String failureMessage,
     required String undoFailureMessage,
+    String Function(T snapshot)? describeSuccess,
     String Function(Object error)? describeError,
     VoidCallback? onSuccess,
   }) async {
@@ -44,7 +45,7 @@ class GleanSnackBar {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(describeSuccess?.call(snapshot) ?? message),
           duration: const Duration(seconds: 5),
           persist: persist,
           showCloseIcon: persist,

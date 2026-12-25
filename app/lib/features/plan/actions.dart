@@ -10,8 +10,6 @@ import 'package:glean/data/models/meal_plan_entry_view.dart';
 import 'package:glean/data/models/meal_thumb.dart';
 import 'package:glean/data/providers/database_providers.dart';
 import 'package:glean/data/providers/repository_providers.dart';
-import 'package:glean/data/repositories/pantry_repository.dart'
-    show PantryUnitMismatchException;
 import 'package:glean/design_system/design_system.dart';
 import 'package:glean/router/app_routes.dart';
 import 'package:glean/features/meals/recipe_preview_screen.dart';
@@ -27,20 +25,32 @@ Future<void> markCookedWithUndo(
 ) {
   final repository = ref.read(planRepositoryProvider);
   final userId = ref.read(currentUserIdProvider);
-  return GleanSnackBar.runUndoable<void>(
+  return GleanSnackBar.runUndoable<List<String>>(
     context,
     perform: () => repository.markCooked(entryId: entry.id, userId: userId),
     undo: (_) => repository.undoCooked(entryId: entry.id, userId: userId),
     message: '${entry.recipeTitle} marked as cooked',
     failureMessage: 'Could not mark ${entry.recipeTitle} as cooked. Try again.',
     undoFailureMessage: 'Could not undo cooking ${entry.recipeTitle}.',
-    describeError: (error) => error is PantryUnitMismatchException
-        ? 'Could not mark ${entry.recipeTitle} as cooked. '
-              'Match the recipe and pantry units for ${error.canonicalName}, '
-              'then try again.'
-        : 'Could not mark ${entry.recipeTitle} as cooked. Try again.',
+    describeSuccess: (untouched) => untouched.isEmpty
+        ? '${entry.recipeTitle} marked as cooked'
+        : '${entry.recipeTitle} marked as cooked. ${_notDeducted(untouched)}',
     onSuccess: ref.read(hapticsProvider).mediumImpact,
   );
+}
+
+/// Says which ingredients a cook left in the pantry, naming at most two.
+String _notDeducted(List<String> names) {
+  final String listed = switch (names) {
+    [final one] => one,
+    [final one, final two] => '$one and $two',
+    [final one, final two, ...final rest] => '$one, $two +${rest.length} more',
+    [] => '',
+  };
+  final String sentence = '${listed[0].toUpperCase()}${listed.substring(1)}';
+  return names.length == 1
+      ? '$sentence was not deducted: its units don\'t match.'
+      : '$sentence were not deducted: their units don\'t match.';
 }
 
 /// Undo keeps cooked state and applied stock delta; an uncooked meal's capacity

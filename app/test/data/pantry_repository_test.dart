@@ -661,6 +661,7 @@ void main() {
             userId: userId,
             ingredientId: before.ingredientId,
             amount: 200,
+            unit: 'g',
             now: cookedAt,
           );
           expect(delta, isNotNull);
@@ -677,6 +678,8 @@ void main() {
             amount: delta.amountApplied,
             unit: delta.unit,
             previousLastUsedAt: delta.previousLastUsedAt,
+            previousExpiryDate: delta.previousExpiryDate,
+            previousUnitPrice: delta.previousUnitPrice,
             now: DateTime(2026, 1, 3),
           );
 
@@ -703,12 +706,12 @@ void main() {
             userId: userId,
             ingredientId: before.ingredientId,
             amount: 300, // more than is in the pantry
+            unit: 'g',
             now: DateTime(2026, 1, 2),
           );
 
           expect(delta!.amountApplied, 100); // floored, not 300
-          final after = (await repository.watchAll(userId).first).single;
-          expect(after.quantity, 0);
+          expect(await repository.watchAll(userId).first, isEmpty);
         },
       );
 
@@ -723,6 +726,7 @@ void main() {
             userId: userId,
             ingredientId: ingredient.id,
             amount: 1,
+            unit: 'g',
             now: DateTime(2026, 1, 1),
           );
 

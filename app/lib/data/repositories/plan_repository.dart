@@ -14,8 +14,8 @@ import '../models/meal_plan_entry_view.dart';
 import '../models/meal_thumb.dart';
 import '../models/user_config_view.dart';
 import '../util/recipe_servings.dart';
-import '../util/unit_normalization.dart';
 import '../util/week.dart';
+import 'catalogue_repository.dart';
 import 'pantry_repository.dart';
 
 /// The history window Generate sends: twelve weeks of cooked meals. The backend leaves out anything cooked
@@ -104,10 +104,12 @@ bool _sameShopping(List<ShoppingListItem> a, List<ShoppingListItem> b) {
 }
 
 class PlanRepository {
-  PlanRepository(this._db, this._pantry);
+  PlanRepository(this._db, this._pantry)
+    : _catalogue = CatalogueRepository(_db);
 
   final GleanDatabase _db;
   final PantryRepository _pantry;
+  final CatalogueRepository _catalogue;
 
   /// Entries whose `plannedDate` falls in the week starting [weekStart] (a Monday, see `startOfWeek`), ordered by
   /// date then insertion. Cooked entries are included; callers exclude them from "left to plan" counts via
@@ -733,7 +735,10 @@ class PlanRepository {
   /// Marks [entryId] cooked: decrements pantry quantities for each ingredient of its recipe (unit-normalized,
   /// scaled by `servings`), recording what was removed in `cooked_adjustments` so [undoCooked] can reverse it.
   /// If the recipe was deleted since, only the entry is stamped cooked.
-  Future<void> markCooked({
+  ///
+  /// An ingredient whose amount cannot be converted into its pantry row's unit is recorded with nothing
+  /// deducted. Returns the names of those, leaving out ingredients tracked by presence.
+  Future<List<String>> markCooked({
     required int entryId,
     required String userId,
     DateTime? now,
@@ -753,6 +758,7 @@ class PlanRepository {
 
       final recipeId = entry.recipeId;
       String? previousRecipeCookedAt;
+      final untouched = <String>{};
       if (recipeId != null) {
         final recipe =
             await (_db.select(_db.recipes)..where(
@@ -771,48 +777,22 @@ class PlanRepository {
           final recipeIngredient = row.readTable(_db.recipeIngredients);
           final ingredient = row.readTable(_db.ingredients);
 
-          final pantryRow =
-              await (_db.select(_db.pantryItems)..where(
-                    (t) =>
-                        t.userId.equals(userId) &
-                        t.ingredientId.equals(recipeIngredient.ingredientId),
-                  ))
-                  .getSingleOrNull();
-
-          var decrementQuantity = recipeQuantityForServings(
-            quantity: recipeIngredient.quantity,
-            servings: entry.servings,
-            yieldCount: recipe.yieldCount,
-          );
-          // An amount without a positive quantity and a unit cannot tell us
-          // how much stock was used. Record usage (and its Undo) without
-          // guessing a deduction or requiring a conversion for zero.
-          if (decrementQuantity <= 0 || recipeIngredient.unit.trim().isEmpty) {
-            decrementQuantity = 0;
-          } else if (pantryRow != null) {
-            final normalized = normalizeUnit(
-              quantity: decrementQuantity,
-              unit: recipeIngredient.unit,
-              canonicalUnit: pantryRow.unit,
-              canonicalName: ingredient.canonicalName,
-            );
-            if (normalized == null) {
-              throw PantryUnitMismatchException(
-                ingredientId: ingredient.id,
-                canonicalName: ingredient.canonicalName,
-                existingUnit: pantryRow.unit,
-                incomingUnit: recipeIngredient.unit,
-              );
-            }
-            decrementQuantity = normalized.quantity;
-          }
-
           final delta = await _pantry.decrementForCook(
             userId: userId,
             ingredientId: recipeIngredient.ingredientId,
-            amount: decrementQuantity,
+            amount: recipeQuantityForServings(
+              quantity: recipeIngredient.quantity,
+              servings: entry.servings,
+              yieldCount: recipe.yieldCount,
+            ),
+            unit: recipeIngredient.unit,
             now: effectiveNow,
           );
+          if (delta != null &&
+              delta.isUnconverted &&
+              await _catalogue.trackingModeOf(ingredient) != 'presence') {
+            untouched.add(ingredient.canonicalName);
+          }
           if (delta != null) {
             await _db
                 .into(_db.cookedAdjustments)
@@ -824,6 +804,8 @@ class PlanRepository {
                     amountDeducted: delta.amountApplied,
                     unit: delta.unit,
                     previousLastUsedAt: Value(delta.previousLastUsedAt),
+                    previousExpiryDate: Value(delta.previousExpiryDate),
+                    previousUnitPrice: Value(delta.previousUnitPrice),
                     createdAt: effectiveNow.toIso8601String(),
                   ),
                 );
@@ -845,6 +827,7 @@ class PlanRepository {
           previousRecipeCookedAt: Value(previousRecipeCookedAt),
         ),
       );
+      return untouched.toList();
     });
   }
 
@@ -876,8 +859,13 @@ class PlanRepository {
       final adjustments = await (_db.select(
         _db.cookedAdjustments,
       )..where((t) => t.mealPlanEntryId.equals(entryId))).get();
+      adjustments.sort((a, b) => b.id.compareTo(a.id));
 
-      for (final adjustment in adjustments) {
+      for (final listed in adjustments) {
+        // Read afresh: undoing a later line of this recipe forwards its snapshot onto an earlier one.
+        final adjustment = await (_db.select(
+          _db.cookedAdjustments,
+        )..where((t) => t.id.equals(listed.id))).getSingle();
         // Is a *later* cook of this same ingredient (from any plan entry)
         // still standing, uncooked-undone? If so, this adjustment is not
         // the most recent word on `lastUsedAt` and must not overwrite it.
@@ -910,13 +898,14 @@ class PlanRepository {
           unit: adjustment.unit,
           previousLastUsedAt: adjustment.previousLastUsedAt,
           now: effectiveNow,
+          previousExpiryDate: adjustment.previousExpiryDate,
+          previousUnitPrice: adjustment.previousUnitPrice,
           restoreLastUsedAt: laterLiveAdjustment == null,
         );
+        await (_db.delete(
+          _db.cookedAdjustments,
+        )..where((t) => t.id.equals(adjustment.id))).go();
       }
-
-      await (_db.delete(
-        _db.cookedAdjustments,
-      )..where((t) => t.mealPlanEntryId.equals(entryId))).go();
 
       if (entry.recipeId != null) {
         final later =
