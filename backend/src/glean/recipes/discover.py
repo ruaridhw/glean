@@ -81,11 +81,13 @@ _URGENT_LEAD_DAYS = 2
 _EXPIRY_GAP = 3
 # A card is of reasonable quality, and may be taken over the best for variety, when it scores this share of the best.
 _REASONABLE_SHARE = 0.45
-# Each recent card with the same reason, or the same cuisine, costs a candidate this much.
+# Each recent card with the same reason, cuisine or main protein costs a candidate this much.
 _REPEAT_PENALTY = 0.9
 _CUISINE_PENALTY = 0.4
+_PROTEIN_PENALTY = 0.8
 _REASON_WINDOW = 10
 _CUISINE_WINDOW = 6
+_PROTEIN_WINDOW = 6
 # One card in eight is a wildcard, at this position of each eight.
 _WILD_EVERY = 8
 _WILD_AT = 5
@@ -601,15 +603,15 @@ class _Blend:
         return [
             _Card(card.summary, card.score, _Lead.WILD)
             for card in cards
-            if card.score >= good and self._rarely_cooked(self._kinds[card.summary.external_id])
+            if card.score >= good
+            and card.summary.external_id not in self._matched.loved_ids | self._matched.favourite_ids
+            and self._rarely_cooked(self._kinds[card.summary.external_id])
         ]
 
     def _rarely_cooked(self, kind: RecipeAttributes) -> bool:
-        cuisine = (
-            kind.cuisine not in _NO_CUISINE
-            and kind.cuisine not in self._liked
-            and self._cooked_cuisines[kind.cuisine] <= _WILD_MAX_COOKS
-        )
+        if kind.cuisine in self._liked or kind.cuisine in self._cuisine_likes:
+            return False
+        cuisine = kind.cuisine not in _NO_CUISINE and self._cooked_cuisines[kind.cuisine] <= _WILD_MAX_COOKS
         dish = kind.dish_type not in _NO_DISH and self._cooked_dishes[kind.dish_type] <= _WILD_MAX_COOKS
         return cuisine or dish
 
@@ -737,11 +739,20 @@ class _Layout:
         ]
         repeats = Counter(recent)
         cuisines = Counter(self._kinds[summary.external_id].cuisine for summary, _lead in self.feed[-_CUISINE_WINDOW:])
+        proteins = Counter(
+            self._kinds[summary.external_id].main_protein for summary, _lead in self.feed[-_PROTEIN_WINDOW:]
+        )
 
         def worth(card: _Card) -> float:
-            cuisine = self._kinds[card.summary.external_id].cuisine
-            same_cuisine = 0 if cuisine in _NO_CUISINE else cuisines[cuisine]
-            return card.score - _REPEAT_PENALTY * repeats[card.lead] - _CUISINE_PENALTY * same_cuisine
+            kind = self._kinds[card.summary.external_id]
+            same_cuisine = 0 if kind.cuisine in _NO_CUISINE else cuisines[kind.cuisine]
+            same_protein = 0 if kind.main_protein in _NO_PROTEIN else proteins[kind.main_protein]
+            return (
+                card.score
+                - _REPEAT_PENALTY * repeats[card.lead]
+                - _CUISINE_PENALTY * same_cuisine
+                - _PROTEIN_PENALTY * same_protein
+            )
 
         return max(varied or heads, key=worth)
 
