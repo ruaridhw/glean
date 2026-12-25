@@ -316,8 +316,8 @@ class PantryRepository {
   }
 
   /// Reverses [addItemsWithReceipt]: takes the added amount, converted into the row's current unit, back off each
-  /// Pantry item (never below zero) and restores the expiry and price the merge overwrote. A row the checkout
-  /// created is deleted once nothing else is left in it. A row whose unit the amount cannot be converted into is
+  /// Pantry item and restores the expiry and price the merge overwrote. A row with nothing left is deleted. A row
+  /// whose unit the amount cannot be converted into is
   /// left alone.
   Future<void> undoAdditions({
     required String userId,
@@ -341,28 +341,22 @@ class PantryRepository {
           name,
         );
         if (added == null) continue;
-        final double difference = row.quantity - added.quantity;
-        final double left = difference < _residue ? 0 : difference;
-        final previous = addition.previous;
-        if (previous == null && left == 0) {
+        final double left = row.quantity - added.quantity;
+        if (left < _residue) {
           await (_db.delete(
             _db.pantryItems,
           )..where((t) => t.id.equals(row.id))).go();
           continue;
         }
+        final previous = addition.previous;
         var restored = PantryItemsCompanion(
           quantity: Value(left),
           updatedAt: Value((now ?? DateTime.now()).toIso8601String()),
         );
         if (previous != null) {
-          final wasEmpty = left == 0 && previous.quantity <= 0;
           restored = restored.copyWith(
-            quantity: wasEmpty ? Value(previous.quantity) : Value(left),
-            unit: wasEmpty ? Value(previous.unit) : const Value.absent(),
             unitPrice: Value(
-              wasEmpty
-                  ? previous.unitPrice
-                  : _convert(_amountOf(previous), row.unit, name)?.unitPrice,
+              _convert(_amountOf(previous), row.unit, name)?.unitPrice,
             ),
             expiryDate: Value(previous.expiryDate),
           );
