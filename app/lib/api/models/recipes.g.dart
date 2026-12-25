@@ -209,6 +209,7 @@ Map<String, dynamic> _$DiscoverRequestToJson(DiscoverRequest instance) =>
       'dietary_flags': instance.dietaryFlags,
       'max_active_time_mins': instance.maxActiveTimeMins,
       'profile': instance.profile,
+      'local_date': instance.localDate,
     };
 
 DiscoverItem _$DiscoverItemFromJson(Map<String, dynamic> json) =>

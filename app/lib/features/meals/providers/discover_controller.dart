@@ -252,6 +252,7 @@ class DiscoverController extends Notifier<DiscoverState> {
       dietaryFlags: config.dietaryFlags,
       maxActiveTimeMins: config.maxActiveTimeMins,
       profile: planningProfileJson(profile),
+      localDate: formatDate(now),
     );
   }
 }

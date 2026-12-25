@@ -190,6 +190,7 @@ class DiscoverRequest {
     this.cookedHistory = const [],
     this.profile,
     this.maxActiveTimeMins,
+    this.localDate,
     this.category = forYou,
     this.cursor,
   });
@@ -210,6 +211,9 @@ class DiscoverRequest {
   /// As `MealPlanRequest.profile`.
   final Map<String, dynamic>? profile;
 
+  /// As `MealPlanRequest.localDate`.
+  final String? localDate;
+
   DiscoverRequest page(String category, String? cursor) => DiscoverRequest(
     seed: seed,
     pantry: pantry,
@@ -217,6 +221,7 @@ class DiscoverRequest {
     dietaryFlags: dietaryFlags,
     maxActiveTimeMins: maxActiveTimeMins,
     profile: profile,
+    localDate: localDate,
     category: category,
     cursor: cursor,
   );

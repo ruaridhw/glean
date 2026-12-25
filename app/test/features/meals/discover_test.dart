@@ -299,6 +299,7 @@ void main() {
     expect(body['pantry'], hasLength(20));
     expect(body['dietary_flags'], isEmpty);
     expect(body['cooked_history'], isEmpty);
+    expect(body['local_date'], '2026-03-10');
   });
 
   gleanWidgetTest('loads each page once before the end and drops repeats', (
