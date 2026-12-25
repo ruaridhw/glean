@@ -70,9 +70,19 @@ class CatalogueItem(BaseModel):
     density_g_per_ml: float | None = Field(default=None, gt=0, description="Density in g/ml, where known.")
     stock_amount_per_unit: dict[CountUnit, Annotated[float, Field(gt=0, allow_inf_nan=False)]] = Field(
         default_factory=dict,
-        description="What one of each count unit comes to in the item's stock unit, e.g. grams in one onion or one "
-        "clove of garlic. A tin is its labelled weight, which is what recipes quote, not its drained weight. Only for "
-        "items counted in g or ml; empty where unknown or where 'one' is ambiguous.",
+        description="What one of each count unit comes to in `weights_unit`, e.g. grams in one onion or one "
+        "clove of garlic. A tin is its labelled weight, which is what recipes quote, not its drained weight. Empty "
+        "where unknown or where 'one' is ambiguous.",
+    )
+    amount_unit: StockUnit | None = Field(
+        default=None,
+        description="The unit of `stock_amount_per_unit`, g or ml. Needed where the item is not counted in one of "
+        "those itself, as whole fruit and veg are not; unset means the stock unit.",
+    )
+    alias_units: dict[str, CountUnit] = Field(
+        default_factory=dict,
+        description="The aliases that name part of the item, and the unit one of each stands for: a garlic clove is "
+        "one clove of garlic.",
     )
     source: Source = Field(description="Whether the item came from the seed or was added provisionally by an LLM.")
 
@@ -90,9 +100,27 @@ class CatalogueItem(BaseModel):
             raise ValueError(f"{self.group.value} does not allow form {self.form.value}")
         if self.tracking_mode is TrackingMode.COUNTED and self.stock_unit is None:
             raise ValueError(f"{self.name}: a counted item needs a stock unit")
-        if self.stock_amount_per_unit and self.stock_unit not in (StockUnit.GRAMS, StockUnit.MILLILITRES):
-            raise ValueError(f"{self.name}: only an item counted in g or ml can have an amount per unit")
+        if self.amount_unit is StockUnit.COUNT:
+            raise ValueError(f"{self.name}: an amount per unit is a weight or a volume")
+        if self.stock_amount_per_unit and self.weights_unit is None:
+            raise ValueError(
+                f"{self.name}: only an item counted in g or ml, or one that says its amount unit, can have an amount "
+                "per unit"
+            )
+        if unknown := set(map(name_key, self.alias_units)) - set(map(name_key, self.aliases)):
+            raise ValueError(f"{self.name}: {sorted(unknown)} is not an alias")
         return self
+
+    @property
+    def weights_unit(self) -> StockUnit | None:
+        """The unit `stock_amount_per_unit` is in; None where the item has no weights or no unit for them."""
+        unit = self.amount_unit or self.stock_unit
+        return unit if self.stock_amount_per_unit and unit is not StockUnit.COUNT else None
+
+    def unit_named_by(self, name: str) -> CountUnit | None:
+        """The unit one of *name* stands for, or None when it names the whole item or another one."""
+        key = name_key(name)
+        return next((unit for alias, unit in self.alias_units.items() if name_key(alias) == key), None)
 
     @property
     def kind(self) -> Kind:

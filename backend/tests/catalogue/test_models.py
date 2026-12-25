@@ -152,3 +152,33 @@ def test_an_item_written_before_piece_amounts_existed_still_loads() -> None:
     del old["stock_amount_per_unit"]
 
     assert CatalogueItem.model_validate(old).stock_amount_per_unit == {}
+
+
+def test_a_counted_item_can_say_what_a_piece_weighs_by_naming_the_amount_unit() -> None:
+    onion = item(
+        "onion",
+        GroupId.ONIONS_AND_GARLIC,
+        Form.FRESH,
+        overrides={"stock_unit": "count"},
+        stock_amount_per_unit={"units": 150},
+        amount_unit="g",
+    )
+
+    assert (onion.stock_unit, onion.weights_unit) == (StockUnit.COUNT, StockUnit.GRAMS)
+
+
+def test_weights_with_no_amount_unit_are_in_the_stock_unit() -> None:
+    onion = item("onion", GroupId.ONIONS_AND_GARLIC, Form.FRESH, stock_amount_per_unit={"units": 150})
+
+    assert (onion.amount_unit, onion.weights_unit) == (None, StockUnit.GRAMS)
+    assert item("onion", GroupId.ONIONS_AND_GARLIC, Form.FRESH).weights_unit is None
+
+
+def test_an_amount_unit_is_a_weight_or_a_volume() -> None:
+    with pytest.raises(ValidationError):
+        item("onion", GroupId.ONIONS_AND_GARLIC, Form.FRESH, stock_amount_per_unit={"units": 1}, amount_unit="count")
+
+
+def test_a_name_that_stands_for_a_unit_must_be_one_of_the_items_aliases() -> None:
+    with pytest.raises(ValidationError, match="alias"):
+        item("garlic", GroupId.ONIONS_AND_GARLIC, Form.FRESH, alias_units={"garlic clove": "clove"})

@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from glean.catalogue.seed import part_named
 from glean.recipes.import_normalization import normalise_public_text
 from glean.recipes.stored import StoredIngredient
 
@@ -173,13 +174,30 @@ def parse_ingredient_text(raw: object) -> StoredIngredient | None:
 
     text = _FLUID_OUNCE_PATTERN.sub("floz", text)
     text = _normalise_compact_label(text)
-    name, quantity, unit, preparation = _parse_label(text)
+    name, quantity, unit, preparation = _read_part_name(*_parse_label(text))
     return StoredIngredient(
         canonical_name=_capitalise_first(name),
         quantity=quantity,
         unit=unit,
         preparation=preparation,
     )
+
+
+def _read_part_name(
+    name: str, quantity: float, unit: str, preparation: str | None
+) -> tuple[str, float, str, str | None]:
+    """A name for part of an item ("garlic cloves") is that item, and a bare count of it is a count of the part.
+
+    A weight or volume keeps its unit. A preparation means the label counted a package, not the part itself.
+    """
+    head, _, tail = name.partition(",")
+    part = part_named(head)
+    if part is None:
+        return name, quantity, unit, preparation
+    if unit == "pcs" and preparation is None:
+        unit = part.unit.value
+    said = ", ".join(words for words in (part.preparation, tail.strip()) if words)
+    return part.item, quantity, unit, preparation or said or None
 
 
 def _parse_label(text: str) -> tuple[str, float, str, str | None]:

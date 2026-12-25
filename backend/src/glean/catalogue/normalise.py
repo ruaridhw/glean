@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, Field
 
 from glean.catalogue.groups import GROUPS, Form, GroupId, Kind, TrackingMode
-from glean.catalogue.models import CatalogueItem, ItemOverrides, name_key
+from glean.catalogue.models import CatalogueItem, CountUnit, ItemOverrides, name_key
 from glean.catalogue.naming import NameRequest, name_items
 from glean.catalogue.store import AliasConflictError
 from glean.decisions import ChoiceQuestion, DecisionError, NoulCriteria, NoulQuestion
@@ -66,6 +66,10 @@ class NormalisedName(BaseModel):
     catalogue_item_id: str | None = Field(description="The catalogue item the name resolved to, if any.")
     kind: ItemKind | None = Field(description="Whether the resolved item is an ingredient or a household item.")
     canonical_name: str = Field(description="The item's canonical name; the raw input when nothing resolved.")
+    unit: CountUnit | None = Field(
+        default=None,
+        description="Set when the name means part of the item (a garlic clove): a count given with it is in this unit.",
+    )
     ingredient_group: GroupId | None = Field(description="The resolved item's ingredient group, if any.")
     form: Form | None = Field(description="The resolved item's form, if any.")
     perishable: bool | None = Field(description="Whether the item should be tracked as perishable, if known.")
@@ -93,6 +97,7 @@ def _result(
         catalogue_item_id=item.id,
         kind=_kind_of(item.group),
         canonical_name=item.name,
+        unit=item.unit_named_by(raw),
         ingredient_group=item.group,
         form=item.form,
         perishable=item.tracking_mode is TrackingMode.PERISHABLE,

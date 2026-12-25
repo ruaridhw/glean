@@ -508,3 +508,12 @@ def test_a_created_edible_item_takes_its_groups_shelf_life(store: InMemoryCatalo
     cream = store.get_by_name("buffalo cream")
     assert cream is not None
     assert cream.unopened_shelf_life_days == 7
+
+
+def test_a_garlic_clove_resolves_to_garlic_in_cloves(store: InMemoryCatalogueStore) -> None:
+    clove, onion = normalise(
+        ["Garlic cloves", "white onion"], store=store, decisions=no_decisions(), llm_router=FakeRouter()
+    )
+
+    assert (clove.canonical_name, clove.unit) == ("garlic", "clove")
+    assert (onion.canonical_name, onion.unit) == ("onion", None)

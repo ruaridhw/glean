@@ -82,7 +82,10 @@ class SyncItem(BaseModel):
     )
     density_g_per_ml: float | None = Field(description="Density in g/ml, where known.")
     stock_amount_per_unit: dict[CountUnit, float] = Field(
-        description="What one of each count unit comes to in the item's stock unit. Empty where unknown."
+        description="What one of each count unit comes to in `amount_unit`. Empty where unknown."
+    )
+    amount_unit: StockUnit | None = Field(
+        description="The unit of `stock_amount_per_unit`, g or ml; null where there are no amounts."
     )
     source: Source = Field(description="Whether the item came from the seed or was added provisionally by an LLM.")
 
@@ -91,6 +94,9 @@ class SyncAlias(BaseModel):
     key: str = Field(description="The name, case-folded and whitespace-collapsed: what a lookup matches on.")
     name: str = Field(description="The name as written.")
     item_id: str = Field(description="The catalogue item the name resolves to.")
+    unit: CountUnit | None = Field(
+        description="The unit one of this name stands for; null when it names the whole item."
+    )
 
 
 class CatalogueSyncResponse(BaseModel):
@@ -120,7 +126,10 @@ def _sync_group(group_id: GroupId, rules: GroupRules) -> SyncGroup:
 
 def _sync_aliases(item: CatalogueItem) -> list[SyncAlias]:
     names = {name_key(name): name for name in (*reversed(item.aliases), item.name)}
-    return [SyncAlias(key=key, name=name, item_id=item.id) for key, name in sorted(names.items())]
+    return [
+        SyncAlias(key=key, name=name, item_id=item.id, unit=item.unit_named_by(key))
+        for key, name in sorted(names.items())
+    ]
 
 
 @lru_cache(maxsize=2)
@@ -174,6 +183,7 @@ def sync_catalogue(
                 former_ids=list(item.former_ids),
                 density_g_per_ml=item.density_g_per_ml,
                 stock_amount_per_unit=item.stock_amount_per_unit,
+                amount_unit=item.weights_unit,
                 source=item.source,
             )
             for item in changes.items
