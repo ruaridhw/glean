@@ -242,8 +242,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   /// One transaction via `PantryRepository.addItems`: a failure partway persists nothing, so a retry can't double
   /// quantities. The shopping list is only touched when this pantry review was reached via Shop's "scan receipt"
-  /// (`returnToShop`), and then only the ingredients this batch resolved are checked off. Pass raw units:
-  /// repositories default blanks without seeding the ingredient's canonical unit from an implicit value.
+  /// (`returnToShop`), and then only the ingredients this batch resolved are checked off.
   Future<void> _confirmPantry(String userId, List<ReviewRow> accepted) async {
     final List<int> ingredientIds = await ref
         .read(pantryRepositoryProvider)

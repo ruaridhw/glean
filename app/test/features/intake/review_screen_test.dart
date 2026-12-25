@@ -450,15 +450,6 @@ void main() {
       ))!.single;
       // The row itself still gets a usable default.
       expect(saved.unit, 'units');
-
-      // But the shared ingredient catalog was never permanently locked
-      // to that fallback — a later, genuinely explicit unit must still
-      // be free to seed it.
-      final ingredients = IngredientsRepository(harness.db);
-      final ingredient = await tester.runAsync(
-        () => ingredients.resolveOrCreate(canonicalName: 'chia seeds'),
-      );
-      expect(ingredient!.canonicalUnit, isNull);
     });
 
     testWidgets(

@@ -217,9 +217,6 @@ class ShoppingRepository {
 
   /// Adds a manual entry, resolving [name] to a real ingredient identity so it can match a receipt at
   /// checkout. No LLM classification, so the group is left untouched (or unclassified if new).
-  ///
-  /// [unit], when given, also seeds/upgrades `canonicalUnit` via `IngredientsRepository.resolveOrCreate`: a
-  /// manual entry's unit is a real stock-tracking unit, unlike a recipe's.
   Future<int> addManualItem({
     required String userId,
     required String name,
@@ -232,7 +229,6 @@ class ShoppingRepository {
     }
     final ingredient = await _ingredients.resolveOrCreate(
       canonicalName: trimmed,
-      unit: unit,
     );
     return _db
         .into(_db.shoppingListItems)
@@ -247,10 +243,9 @@ class ShoppingRepository {
         );
   }
 
-  /// Adds AI-parsed items, each resolved to a real ingredient identity with the backend's ingredient group. A parsed
-  /// unit seeds/upgrades `canonicalUnit` only when genuinely non-blank: a blank one defaults to `'units'` for the
-  /// row but must never become the ingredient's permanent canonical unit. Runs as a single transaction, so a
-  /// failure persists nothing and retrying can't double-insert.
+  /// Adds AI-parsed items, each resolved to a real ingredient identity with the backend's ingredient group. A blank
+  /// unit is listed as `'units'`. Runs as a single transaction, so a failure persists nothing and retrying can't
+  /// double-insert.
   Future<void> addAiItems({
     required String userId,
     required List<AiShoppingItem> items,
@@ -264,7 +259,6 @@ class ShoppingRepository {
         final ingredient = await _ingredients.resolveOrCreate(
           canonicalName: name,
           groupId: item.groupId,
-          unit: trimmedUnit.isEmpty ? null : trimmedUnit,
         );
         await _db
             .into(_db.shoppingListItems)

@@ -280,28 +280,21 @@ void main() {
       },
     );
 
-    test(
-      'addItem normalizes units into the ingredient canonical unit '
-      '(even the very first add, which is also what sets the target)',
-      () async {
-        // 'plain flour' is a seeded staple with no canonicalUnit yet. This
-        // first add both establishes it (as 'g', derived from 'kg' — see
-        // `IngredientsRepository.resolveOrCreate`) and is itself normalized
-        // into it in the same call, rather than being stored as raw kg.
-        await repository.addItem(
-          userId: userId,
-          name: 'plain flour',
-          quantity: 1,
-          unit: 'kg',
-          groupId: 'grains',
-          now: DateTime(2026, 1, 1),
-        );
+    test('addItem normalizes units into the ingredient canonical unit '
+        '(the very first add included)', () async {
+      await repository.addItem(
+        userId: userId,
+        name: 'plain flour',
+        quantity: 1,
+        unit: 'kg',
+        groupId: 'grains',
+        now: DateTime(2026, 1, 1),
+      );
 
-        final items = await repository.watchAll(userId).first;
-        expect(items.single.unit, 'g');
-        expect(items.single.quantity, 1000);
-      },
-    );
+      final items = await repository.watchAll(userId).first;
+      expect(items.single.unit, 'g');
+      expect(items.single.quantity, 1000);
+    });
 
     test('a mixed-unit top-up converts and sums correctly instead of '
         'corrupting the quantity', () async {
@@ -331,8 +324,7 @@ void main() {
 
     test('a genuinely incompatible unit merge throws rather than silently '
         'summing under the wrong unit', () async {
-      // First add establishes 'units' as garlic's canonical unit (not a
-      // recognised mass/volume unit, so it becomes the literal unit).
+      // The first add leaves garlic held in units.
       await repository.addItem(
         userId: userId,
         name: 'garlic',
@@ -364,52 +356,16 @@ void main() {
       expect(items.single.unit, 'units');
     });
 
-    test('a blank unit defaults to "units" for the row, but never seeds the '
-        "ingredient's shared canonical unit — a later, explicit add (even "
-        'from another user, since the ingredient catalog is shared) still '
-        'can', () async {
-      final ingredients = IngredientsRepository(db);
-
-      // The review screen's exact scenario: the unit field was left
-      // blank (e.g. the user cleared it), not a real chosen unit.
+    test('a blank unit is stored as units', () async {
       await repository.addItem(
-        userId: 'user-a',
+        userId: userId,
         name: 'chia seeds',
         quantity: 1,
-        unit: '',
-        groupId: 'grains',
-        now: DateTime(2026, 1, 1),
+        unit: ' ',
+        groupId: null,
       );
 
-      final itemsA = await repository.watchAll('user-a').first;
-      // The row itself still needs *some* unit to store and display.
-      expect(itemsA.single.unit, 'units');
-
-      // But the shared ingredient's canonical unit was never seeded from
-      // that fallback — it must still be null, i.e. unresolved, not
-      // permanently locked to 'units'.
-      var ingredient = await ingredients.resolveOrCreate(
-        canonicalName: 'chia seeds',
-      );
-      expect(ingredient.canonicalUnit, isNull);
-
-      // A later, genuinely explicit unit — even from a different user,
-      // since `ingredients` is a shared, non-user-scoped catalog — is
-      // free to seed it. This would throw a `PantryUnitMismatchException`
-      // instead if the earlier blank had already claimed 'units'.
-      await repository.addItem(
-        userId: 'user-b',
-        name: 'chia seeds',
-        quantity: 200,
-        unit: 'g',
-        groupId: 'grains',
-        now: DateTime(2026, 1, 2),
-      );
-
-      ingredient = await ingredients.resolveOrCreate(
-        canonicalName: 'chia seeds',
-      );
-      expect(ingredient.canonicalUnit, 'g');
+      expect((await repository.getAll(userId)).single.unit, 'units');
     });
 
     group('how an amount is stored', () {

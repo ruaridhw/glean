@@ -17,9 +17,9 @@ const List<String> shoppingUnits = <String>[
   'box',
 ];
 
-/// [unit] if it is in [shoppingUnits] (ignoring case and surrounding space), otherwise `'units'`.
+/// [unit] in its one spelling if that is in [shoppingUnits], otherwise `'units'`.
 String acceptedShoppingUnit(String unit) {
-  final normalized = unit.toLowerCase().trim();
+  final normalized = _spellingOf(unit);
   return shoppingUnits.contains(normalized) ? normalized : 'units';
 }
 

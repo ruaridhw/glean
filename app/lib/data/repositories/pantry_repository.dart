@@ -30,17 +30,21 @@ class PantryItemInput {
 }
 
 /// What one checkout did to the Pantry item of one ingredient: the row as it stood before (null when the
-/// checkout created it) and the quantity the checkout added, so Undo can take back exactly that.
+/// checkout created it) and the amount the checkout added, so Undo can take back exactly that.
 class PantryAddition {
   const PantryAddition({
     required this.ingredientId,
     required this.previous,
     required this.quantityAdded,
+    required this.unit,
   });
 
   final int ingredientId;
   final PantryItem? previous;
   final double quantityAdded;
+
+  /// The unit [quantityAdded] is counted in.
+  final String unit;
 }
 
 /// Short-lived Undo receipt for [PantryRepository.addItemsWithReceipt].
@@ -96,6 +100,9 @@ class PantryUnitMismatchException implements Exception {
       'existing pantry row for ingredient $ingredientId ($canonicalName), '
       'stocked in $existingUnit — no conversion path exists between them.';
 }
+
+/// A quantity of one ingredient, with its price per one [unit].
+typedef _Amount = ({double quantity, String unit, double? unitPrice});
 
 class PantryRepository {
   PantryRepository(this._db, this._ingredients)
@@ -190,9 +197,9 @@ class PantryRepository {
     return unlinkedShelfLifeDays(group, ingredient.form);
   }
 
-  /// Resolves (or creates) the ingredient for [name], normalizes quantity/unit against its canonical unit,
-  /// infers an expiry from the ingredient's shelf life, and upserts the pantry row. A top-up adds to the existing
-  /// quantity and refreshes the expiry, since the new stock is what's now on the shelf.
+  /// Resolves (or creates) the ingredient for [name], infers an expiry from its shelf life, and upserts the pantry
+  /// row. A top-up adds to the existing quantity and refreshes the expiry, since the new stock is what's now on the
+  /// shelf. [unitPrice] is per one [unit].
   Future<int> addItem({
     required String userId,
     required String name,
@@ -203,21 +210,9 @@ class PantryRepository {
     DateTime? now,
   }) async {
     final effectiveNow = now ?? DateTime.now();
-    // A blank `unit` still needs some string for the row and `normalizeUnit`, so it defaults to `'units'`, but
-    // that fallback must never reach `resolveOrCreate`'s seeding parameter: it would become the ingredient's
-    // permanent canonical unit.
-    final String trimmedUnit = unit.trim();
-    final String effectiveUnit = trimmedUnit.isEmpty ? 'units' : trimmedUnit;
     final ingredient = await _ingredients.resolveOrCreate(
       canonicalName: name,
       groupId: groupId,
-      unit: trimmedUnit.isEmpty ? null : trimmedUnit,
-    );
-    final normalized = normalizeUnit(
-      quantity: quantity,
-      unit: effectiveUnit,
-      canonicalUnit: ingredient.canonicalUnit,
-      canonicalName: ingredient.canonicalName,
     );
     // An ingredient with no shelf life to infer (unclassified, or one that never expires) gets no expiry.
     final int? shelfLifeDays = await _shelfLifeDays(
@@ -230,11 +225,9 @@ class PantryRepository {
 
     await _upsert(
       userId: userId,
-      ingredientId: ingredient.id,
-      canonicalName: ingredient.canonicalName,
-      quantity: normalized?.quantity ?? quantity,
-      unit: normalized?.unit ?? effectiveUnit,
-      unitPrice: unitPrice,
+      ingredient: ingredient,
+      amount: (quantity: quantity, unit: unit, unitPrice: unitPrice),
+      isPurchase: true,
       expiryDate: expiry,
       now: effectiveNow,
     );
@@ -289,11 +282,20 @@ class PantryRepository {
                   (t) => t.userId.equals(userId) & t.ingredientId.equals(id),
                 ))
                 .getSingle();
+        final previous = before[id];
+        final held = previous == null || previous.quantity <= 0
+            ? null
+            : _convert(
+                _amountOf(previous),
+                after.unit,
+                (await _ingredientById(id)).canonicalName,
+              );
         additions.add(
           PantryAddition(
             ingredientId: id,
-            previous: before[id],
-            quantityAdded: after.quantity - (before[id]?.quantity ?? 0),
+            previous: previous,
+            quantityAdded: after.quantity - (held?.quantity ?? 0),
+            unit: after.unit,
           ),
         );
       }
@@ -301,8 +303,10 @@ class PantryRepository {
     });
   }
 
-  /// Reverses [addItemsWithReceipt]: deletes the Pantry items it created and subtracts exactly the added
-  /// quantity (and restores the expiry and price the merge overwrote) on the ones that already existed.
+  /// Reverses [addItemsWithReceipt]: takes the added amount, converted into the row's current unit, back off each
+  /// Pantry item (never below zero) and restores the expiry and price the merge overwrote. A row the checkout
+  /// created is deleted once nothing else is left in it. A row whose unit the amount cannot be converted into is
+  /// left alone.
   Future<void> undoAdditions({
     required String userId,
     required PantryAdditionReceipt receipt,
@@ -310,31 +314,51 @@ class PantryRepository {
   }) {
     return _db.transaction(() async {
       for (final addition in receipt.additions) {
-        final row =
-            await (_db.select(_db.pantryItems)..where(
-                  (t) =>
-                      t.userId.equals(userId) &
-                      t.ingredientId.equals(addition.ingredientId),
-                ))
-                .getSingleOrNull();
+        final row = await _rowFor(userId, addition.ingredientId);
         if (row == null) continue;
+        final name = (await _ingredientById(
+          addition.ingredientId,
+        )).canonicalName;
+        final added = _convert(
+          (
+            quantity: addition.quantityAdded,
+            unit: addition.unit,
+            unitPrice: null,
+          ),
+          row.unit,
+          name,
+        );
+        if (added == null) continue;
+        // Conversions leave float residue that must not count as stock.
+        final double difference = row.quantity - added.quantity;
+        final double left = difference < 1e-9 ? 0 : difference;
         final previous = addition.previous;
-        if (previous == null) {
+        if (previous == null && left == 0) {
           await (_db.delete(
             _db.pantryItems,
           )..where((t) => t.id.equals(row.id))).go();
-        } else {
-          await (_db.update(
-            _db.pantryItems,
-          )..where((t) => t.id.equals(row.id))).write(
-            PantryItemsCompanion(
-              quantity: Value(row.quantity - addition.quantityAdded),
-              unitPrice: Value(previous.unitPrice),
-              expiryDate: Value(previous.expiryDate),
-              updatedAt: Value((now ?? DateTime.now()).toIso8601String()),
+          continue;
+        }
+        var restored = PantryItemsCompanion(
+          quantity: Value(left),
+          updatedAt: Value((now ?? DateTime.now()).toIso8601String()),
+        );
+        if (previous != null) {
+          final wasEmpty = left == 0 && previous.quantity <= 0;
+          restored = restored.copyWith(
+            quantity: wasEmpty ? Value(previous.quantity) : Value(left),
+            unit: wasEmpty ? Value(previous.unit) : const Value.absent(),
+            unitPrice: Value(
+              wasEmpty
+                  ? previous.unitPrice
+                  : _convert(_amountOf(previous), row.unit, name)?.unitPrice,
             ),
+            expiryDate: Value(previous.expiryDate),
           );
         }
+        await (_db.update(
+          _db.pantryItems,
+        )..where((t) => t.id.equals(row.id))).write(restored);
       }
     });
   }
@@ -347,58 +371,113 @@ class PantryRepository {
     )..where((t) => t.id.equals(groupId))).getSingleOrNull();
   }
 
-  /// [canonicalName] is only needed for the density fallback in the
-  /// mismatch-reconciliation path below — it plays no part when [unit]
-  /// already matches the existing row.
+  Future<PantryItem?> _rowFor(String userId, int ingredientId) =>
+      (_db.select(_db.pantryItems)..where(
+            (t) =>
+                t.userId.equals(userId) & t.ingredientId.equals(ingredientId),
+          ))
+          .getSingleOrNull();
+
+  Future<Ingredient> _ingredientById(int id) =>
+      (_db.select(_db.ingredients)..where((t) => t.id.equals(id))).getSingle();
+
+  _Amount _amountOf(PantryItem row) =>
+      (quantity: row.quantity, unit: row.unit, unitPrice: row.unitPrice);
+
+  /// [amount] counted in [target], its price with it, or null when no conversion connects the two units.
+  _Amount? _convert(_Amount amount, String target, String canonicalName) {
+    NormalizeResult? inTarget(double quantity) => normalizeUnit(
+      quantity: quantity,
+      unit: amount.unit,
+      canonicalUnit: target,
+      canonicalName: canonicalName,
+    );
+    final converted = inTarget(amount.quantity);
+    if (converted == null) return null;
+    final price = amount.unitPrice;
+    return (
+      quantity: converted.quantity,
+      unit: converted.unit,
+      unitPrice: price == null ? null : price / inTarget(1)!.quantity,
+    );
+  }
+
+  /// The one rule for how an amount of [ingredient] is stored, always in a canonical unit. While [held] has stock it
+  /// is counted as that row is, and throws [PantryUnitMismatchException] if it cannot be. Otherwise a purchase is
+  /// counted in the ingredient's stock unit if it converts into it, and anything else in its own unit.
+  Future<_Amount> _stored(
+    Ingredient ingredient,
+    _Amount amount, {
+    PantryItem? held,
+    bool isPurchase = false,
+  }) async {
+    final name = ingredient.canonicalName;
+    final _Amount given = amount.unit.trim().isEmpty
+        ? (
+            quantity: amount.quantity,
+            unit: 'units',
+            unitPrice: amount.unitPrice,
+          )
+        : amount;
+    if (held != null && held.quantity > 0) {
+      final merged = _convert(given, canonicalUnitFor(held.unit), name);
+      if (merged != null) return merged;
+      throw PantryUnitMismatchException(
+        ingredientId: ingredient.id,
+        canonicalName: name,
+        existingUnit: held.unit,
+        incomingUnit: given.unit,
+      );
+    }
+    final stockUnit = isPurchase ? await _stockUnit(ingredient) : null;
+    final inStockUnit = stockUnit == null
+        ? null
+        : _convert(given, canonicalUnitFor(stockUnit), name);
+    return inStockUnit ?? _convert(given, canonicalUnitFor(given.unit), name)!;
+  }
+
+  /// The unit the catalogue counts [ingredient] in: its item's for this household, else its group's. Null when it
+  /// is not counted.
+  Future<String?> _stockUnit(Ingredient ingredient) async {
+    final itemId = ingredient.catalogueItemId;
+    if (itemId != null) {
+      final effective = await _catalogue.effectiveIngredient(itemId);
+      if (effective != null) return effective.stockUnit;
+    }
+    return (await _groupOf(ingredient))?.stockUnit;
+  }
+
   Future<void> _upsert({
     required String userId,
-    required int ingredientId,
-    required String canonicalName,
-    required double quantity,
-    required String unit,
-    double? unitPrice,
+    required Ingredient ingredient,
+    required _Amount amount,
+    bool isPurchase = false,
     required DateTime? expiryDate,
     required DateTime now,
   }) async {
-    final existing =
-        await (_db.select(_db.pantryItems)..where(
-              (t) =>
-                  t.userId.equals(userId) & t.ingredientId.equals(ingredientId),
-            ))
-            .getSingleOrNull();
+    final existing = await _rowFor(userId, ingredient.id);
+    final added = await _stored(
+      ingredient,
+      amount,
+      held: existing,
+      isPurchase: isPurchase,
+    );
 
     if (existing != null) {
-      // `unit` should already be normalized into `canonicalUnit` by `addItem`. This is the last line of defence
-      // against mixed-unit sums (e.g. a row that predates `canonicalUnit`, or no conversion path): re-normalize
-      // against this row's own unit, the ground truth of what's on the shelf, before merging.
-      final normalizedUnit = unit.toLowerCase().trim();
-      double mergeQuantity = quantity;
-      if (normalizedUnit != existing.unit) {
-        final reconciled = normalizeUnit(
-          quantity: quantity,
-          unit: unit,
-          canonicalUnit: existing.unit,
-          canonicalName: canonicalName,
-        );
-        if (reconciled == null) {
-          throw PantryUnitMismatchException(
-            ingredientId: ingredientId,
-            canonicalName: canonicalName,
-            existingUnit: existing.unit,
-            incomingUnit: unit,
-          );
-        }
-        mergeQuantity = reconciled.quantity;
-      }
-
+      // A row with stock converts by construction; an emptied one may not, and then only its price is at stake.
+      final before = _convert(
+        _amountOf(existing),
+        added.unit,
+        ingredient.canonicalName,
+      );
+      final double kept = existing.quantity > 0 ? before!.quantity : 0;
       await (_db.update(
         _db.pantryItems,
       )..where((t) => t.id.equals(existing.id))).write(
         PantryItemsCompanion(
-          quantity: Value(existing.quantity + mergeQuantity),
-          unitPrice: unitPrice != null
-              ? Value(unitPrice)
-              : const Value.absent(),
+          quantity: Value(kept + added.quantity),
+          unit: Value(added.unit),
+          unitPrice: Value(added.unitPrice ?? before?.unitPrice),
           expiryDate: Value(expiryDate == null ? null : formatDate(expiryDate)),
           updatedAt: Value(now.toIso8601String()),
         ),
@@ -409,10 +488,10 @@ class PantryRepository {
           .insert(
             PantryItemsCompanion.insert(
               userId: userId,
-              ingredientId: ingredientId,
-              quantity: quantity,
-              unit: unit,
-              unitPrice: Value(unitPrice),
+              ingredientId: ingredient.id,
+              quantity: added.quantity,
+              unit: added.unit,
+              unitPrice: Value(added.unitPrice),
               expiryDate: Value(
                 expiryDate == null ? null : formatDate(expiryDate),
               ),
@@ -422,7 +501,8 @@ class PantryRepository {
     }
   }
 
-  /// Every field is optional so the edit sheet can save just what changed.
+  /// Every field is optional so the edit sheet can save just what changed. The price follows a change of unit, and
+  /// is cleared when the old unit does not convert into the new one.
   Future<void> updateItem({
     required int id,
     required String userId,
@@ -431,18 +511,37 @@ class PantryRepository {
     DateTime? expiryDate,
     DateTime? now,
   }) {
-    return (_db.update(
-      _db.pantryItems,
-    )..where((t) => t.id.equals(id) & t.userId.equals(userId))).write(
-      PantryItemsCompanion(
-        quantity: quantity != null ? Value(quantity) : const Value.absent(),
-        unit: unit != null ? Value(unit) : const Value.absent(),
-        expiryDate: expiryDate != null
-            ? Value(formatDate(expiryDate))
-            : const Value.absent(),
-        updatedAt: Value((now ?? DateTime.now()).toIso8601String()),
-      ),
-    );
+    return _db.transaction(() async {
+      final row =
+          await (_db.select(_db.pantryItems)
+                ..where((t) => t.id.equals(id) & t.userId.equals(userId)))
+              .getSingleOrNull();
+      if (row == null) return;
+      final ingredient = await _ingredientById(row.ingredientId);
+      final edited = await _stored(ingredient, (
+        quantity: quantity ?? row.quantity,
+        unit: unit ?? row.unit,
+        unitPrice: null,
+      ));
+      final repriced = _convert(
+        _amountOf(row),
+        edited.unit,
+        ingredient.canonicalName,
+      );
+      await (_db.update(
+        _db.pantryItems,
+      )..where((t) => t.id.equals(row.id))).write(
+        PantryItemsCompanion(
+          quantity: Value(edited.quantity),
+          unit: Value(edited.unit),
+          unitPrice: Value(repriced?.unitPrice),
+          expiryDate: expiryDate != null
+              ? Value(formatDate(expiryDate))
+              : const Value.absent(),
+          updatedAt: Value((now ?? DateTime.now()).toIso8601String()),
+        ),
+      );
+    });
   }
 
   Future<void> deleteItem({required int id, required String userId}) {
@@ -461,22 +560,14 @@ class PantryRepository {
       throw StateError('Cannot restore another user\'s stock');
     }
     return _db.transaction(() async {
-      final existing =
-          await (_db.select(_db.pantryItems)..where(
-                (t) =>
-                    t.userId.equals(userId) &
-                    t.ingredientId.equals(item.ingredientId),
-              ))
-              .getSingleOrNull();
+      final existing = await _rowFor(userId, item.ingredientId);
+      final ingredient = await _ingredientById(item.ingredientId);
       final now = DateTime.now();
       if (existing != null) {
         await _upsert(
           userId: userId,
-          ingredientId: item.ingredientId,
-          canonicalName: item.canonicalName,
-          quantity: item.quantity,
-          unit: item.unit,
-          unitPrice: existing.unitPrice,
+          ingredient: ingredient,
+          amount: (quantity: item.quantity, unit: item.unit, unitPrice: null),
           expiryDate: existing.expiryDate == null
               ? null
               : DateTime.parse(existing.expiryDate!),
@@ -484,6 +575,11 @@ class PantryRepository {
         );
         return;
       }
+      final restored = await _stored(ingredient, (
+        quantity: item.quantity,
+        unit: item.unit,
+        unitPrice: item.unitPrice,
+      ));
       await _db
           .into(_db.pantryItems)
           .insert(
@@ -491,9 +587,9 @@ class PantryRepository {
               id: Value(item.id),
               userId: userId,
               ingredientId: item.ingredientId,
-              quantity: item.quantity,
-              unit: item.unit,
-              unitPrice: Value(item.unitPrice),
+              quantity: restored.quantity,
+              unit: restored.unit,
+              unitPrice: Value(restored.unitPrice),
               expiryDate: Value(
                 item.expiryDate == null ? null : formatDate(item.expiryDate!),
               ),
