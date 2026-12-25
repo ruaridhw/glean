@@ -13,7 +13,6 @@ import '../models/shopping_list_item_view.dart';
 import '../models/store_section.dart';
 import 'catalogue_repository.dart';
 import 'ingredients_repository.dart';
-import 'pantry_repository.dart' show PantryUnitMismatchException;
 import '../util/recipe_servings.dart';
 import '../util/unit_normalization.dart';
 
@@ -40,6 +39,15 @@ class ShoppingRepository {
             _db.ingredientOverrides.itemId.equalsExp(
               _db.ingredients.catalogueItemId,
             ),
+          ),
+          // Also not read: they make the stream re-emit when a sync changes how an ingredient is tracked.
+          leftOuterJoin(
+            _db.catalogueItems,
+            _db.catalogueItems.id.equalsExp(_db.ingredients.catalogueItemId),
+          ),
+          leftOuterJoin(
+            _db.ingredientGroups,
+            _db.ingredientGroups.id.equalsExp(_db.ingredients.groupId),
           ),
           // Also not read, and at most one row per ingredient (former_id is its key): a sync that only adds a redirect
           // changes which override applies, so the stream must re-emit.
@@ -71,7 +79,24 @@ class ShoppingRepository {
 
   Future<List<ShoppingListItemView>> _resolveVisible(
     List<TypedResult> rows,
-  ) async => _visible(rows, await _householdSections(rows));
+  ) async => _visible(
+    rows,
+    await _householdSections(rows),
+    await _presenceTracked(rows),
+  );
+
+  // The ids of the rows' ingredients that are only ever in stock or not.
+  Future<Set<int>> _presenceTracked(List<TypedResult> rows) async {
+    final ingredients = {
+      for (final joined in rows)
+        joined.readTable(_db.ingredients).id: joined.readTable(_db.ingredients),
+    };
+    return {
+      for (final ingredient in ingredients.values)
+        if (await _catalogue.trackingModeOf(ingredient) == 'presence')
+          ingredient.id,
+    };
+  }
 
   // The household's chosen section label for each catalogue item the rows' ingredients are linked to, through the
   // same resolver `effectiveIngredient` uses, so the two can never disagree.
@@ -88,81 +113,95 @@ class ShoppingRepository {
     return sections;
   }
 
+  // What the list shows for [rows]. Manual and AI rows show as written. Plan rows depend on how the ingredient is
+  // tracked: in stock or not, or counted against the pantry.
   List<ShoppingListItemView> _visible(
     List<TypedResult> rows,
     Map<String, String> householdSections,
+    Set<int> presenceTracked,
   ) {
-    final canonicalUnits = <int, String?>{};
-    final remainingStock = <(int, String?), double>{};
-    final grouped = <(int, String?, bool), ShoppingListItemView>{};
+    // What is left of each pantry row, in its own unit, so it is spent once whatever units the meals ask in.
+    final remainingStock = <int, double>{};
+    final counted = <ShoppingListItemView>[];
+    final presence = <int, ShoppingListItemView>{};
     final result = <ShoppingListItemView>[];
     for (final joined in rows) {
       final row = joined.readTable(_db.shoppingListItems);
       final ingredient = joined.readTable(_db.ingredients);
       final meal = joined.readTableOrNull(_db.mealPlanEntries);
-      if (!row.isRequirement) {
-        // Plan-gap rows written before requirement rows existed keep their own quantity, but still name the
-        // planned recipe from the entry's title snapshot.
-        result.add(
-          _mapRow(
-            row,
-            ingredient,
-            householdSections,
-            recipeTitles: [if (meal != null) meal.recipeTitle],
-          ),
+      // Plan-gap rows written before requirement rows existed keep their own quantity, but still name the planned
+      // recipe from the entry's title snapshot.
+      final bool planned =
+          row.isRequirement || row.source == ShoppingSource.mealPlan.dbValue;
+      final List<String> titles = [if (meal != null) meal.recipeTitle];
+      if (row.isRequirement && (meal == null || meal.cookedAt != null)) {
+        continue;
+      }
+      final stock = joined.readTableOrNull(_db.pantryItems);
+
+      if (planned && presenceTracked.contains(row.ingredientId)) {
+        if (stock != null && stock.quantity > 0) continue;
+        final double quantity = row.quantity ?? 0;
+        if (row.isRequirement && quantity <= 0) continue;
+        final prior = presence[row.ingredientId];
+        presence[row.ingredientId] = _mapRow(
+          row,
+          ingredient,
+          householdSections,
+          presence: true,
+          // One jar covers every meal, so a row already in the cart stays there when another meal needs it.
+          isChecked: row.isChecked || (prior?.isChecked ?? false),
+          neededFor: [
+            ...?prior?.neededFor,
+            if (quantity > 0) (quantity: quantity, unit: row.unit ?? ''),
+          ],
+          memberIds: [...?prior?.ids, row.id],
+          recipeTitles: {...?prior?.recipeTitles, ...titles}.toList(),
         );
         continue;
       }
-      if (meal == null || meal.cookedAt != null) continue;
-      final stock = joined.readTableOrNull(_db.pantryItems);
-      // Compatible demands share a single stock budget, even when a unit edit
-      // leaves older rows in mass and newer rows in convertible volume units.
-      final canonical = canonicalUnits.putIfAbsent(
-        row.ingredientId,
-        () => row.unit,
-      );
-      final requirement = normalizeUnit(
-        quantity: row.quantity ?? 0,
-        unit: row.unit ?? 'units',
-        canonicalUnit: canonical,
-        canonicalName: row.name,
-      );
-      final unit = requirement?.unit ?? row.unit;
-      final stockKey = (row.ingredientId, unit);
-      final available = remainingStock.putIfAbsent(
-        stockKey,
-        () => stock == null
-            ? 0
-            : normalizeUnit(
-                    quantity: stock.quantity,
-                    unit: stock.unit,
-                    canonicalUnit: unit,
-                    canonicalName: row.name,
-                  )?.quantity ??
-                  0,
-      );
-      final needed = requirement?.quantity ?? row.quantity ?? 0;
-      final used = available.clamp(0.0, needed);
-      remainingStock[stockKey] = available - used;
-      final missing = needed - used;
-      if (missing <= 0) continue;
-      final key = (row.ingredientId, unit, row.isChecked);
-      final prior = grouped[key];
-      grouped[key] = _mapRow(
-        row,
-        ingredient,
-        householdSections,
-        quantity: missing + (prior?.quantity ?? 0),
-        unit: unit,
-        memberIds: [...?prior?.ids, row.id],
-        recipeTitles: [
-          ...?prior?.recipeTitles,
-          if (!(prior?.recipeTitles.contains(meal.recipeTitle) ?? false))
-            meal.recipeTitle,
-        ],
+
+      if (!row.isRequirement) {
+        result.add(
+          _mapRow(row, ingredient, householdSections, recipeTitles: titles),
+        );
+        continue;
+      }
+
+      final double needed = row.quantity ?? 0;
+      final String unit = row.unit ?? 'units';
+      double missing = needed;
+      if (stock != null && needed > 0) {
+        final double? wanted = _convert(needed, unit, stock.unit, row.name);
+        if (wanted != null) {
+          final double available = remainingStock.putIfAbsent(
+            stock.id,
+            () => stock.quantity,
+          );
+          final double used = available.clamp(0.0, wanted);
+          remainingStock[stock.id] = available - used;
+          // Scaled back into the requirement's unit; exact when the two units are the same.
+          missing = (wanted - used) * (needed / wanted);
+        }
+      }
+      // Conversion leaves float residue, which is not something to buy.
+      if (missing <= needed * 1e-9) continue;
+      _addCounted(
+        counted,
+        _mapRow(
+          row,
+          ingredient,
+          householdSections,
+          quantity: missing,
+          unit: unit,
+          memberIds: [row.id],
+          recipeTitles: titles,
+        ),
       );
     }
-    result.addAll(grouped.values);
+    result
+      ..addAll(counted)
+      ..addAll(presence.values);
     result.sort(
       (a, b) => a.isChecked != b.isChecked
           ? (a.isChecked ? 1 : -1)
@@ -171,12 +210,73 @@ class ShoppingRepository {
     return result;
   }
 
+  // Merges [next] into the row of the same ingredient and cart state whose unit it converts to, or adds it on its
+  // own. Rows sharing a unit keep it; convertible units meet in the base unit.
+  void _addCounted(
+    List<ShoppingListItemView> counted,
+    ShoppingListItemView next,
+  ) {
+    for (var i = 0; i < counted.length; i++) {
+      final prior = counted[i];
+      if (prior.ingredientId != next.ingredientId ||
+          prior.isChecked != next.isChecked) {
+        continue;
+      }
+      final total = _sum(
+        (quantity: prior.quantity!, unit: prior.unit!),
+        (quantity: next.quantity!, unit: next.unit!),
+        next.name,
+      );
+      if (total == null) continue;
+      counted[i] = ShoppingListItemView(
+        id: next.id,
+        userId: next.userId,
+        ingredientId: next.ingredientId,
+        name: next.name,
+        quantity: total.quantity,
+        unit: total.unit,
+        source: next.source,
+        isChecked: next.isChecked,
+        sourceMealPlanEntryId: null,
+        section: next.section,
+        memberIds: [...prior.ids, ...next.ids],
+        recipeTitles: {...prior.recipeTitles, ...next.recipeTitles}.toList(),
+      );
+      return;
+    }
+    counted.add(next);
+  }
+
+  // [a] plus [b], in their shared unit or else [a]'s base unit. Null when they do not convert.
+  ({double quantity, String unit})? _sum(
+    ({double quantity, String unit}) a,
+    ({double quantity, String unit}) b,
+    String name,
+  ) {
+    final String unit = a.unit == b.unit ? a.unit : canonicalUnitFor(a.unit);
+    final double? first = _convert(a.quantity, a.unit, unit, name);
+    final double? second = _convert(b.quantity, b.unit, unit, name);
+    if (first == null || second == null) return null;
+    return (quantity: first + second, unit: unit);
+  }
+
+  double? _convert(double quantity, String from, String to, String name) =>
+      normalizeUnit(
+        quantity: quantity,
+        unit: from,
+        canonicalUnit: to,
+        canonicalName: name,
+      )?.quantity;
+
   ShoppingListItemView _mapRow(
     ShoppingListItem row,
     Ingredient ingredient,
     Map<String, String> householdSections, {
     double? quantity,
     String? unit,
+    bool? isChecked,
+    bool presence = false,
+    List<({double quantity, String unit})> neededFor = const [],
     List<int> memberIds = const [],
     List<String> recipeTitles = const [],
   }) => ShoppingListItemView(
@@ -184,10 +284,11 @@ class ShoppingRepository {
     userId: row.userId,
     ingredientId: row.ingredientId,
     name: row.name,
-    quantity: quantity ?? row.quantity,
-    unit: unit ?? row.unit,
+    quantity: presence ? null : quantity ?? row.quantity,
+    unit: presence ? null : unit ?? row.unit,
+    neededFor: neededFor,
     source: ShoppingSource.fromDb(row.source),
-    isChecked: row.isChecked,
+    isChecked: isChecked ?? row.isChecked,
     sourceMealPlanEntryId: memberIds.length > 1
         ? null
         : row.sourceMealPlanEntryId,
@@ -276,9 +377,10 @@ class ShoppingRepository {
     });
   }
 
-  /// Stores each meal's full non-optional requirement. The read model allocates
-  /// pantry stock once and aggregates the visible deficits; stock-satisfied
-  /// requirements are retained invisibly so another meal cannot reuse them.
+  /// Stores each meal's full non-optional requirement in the recipe's own units, one row per ingredient, or more
+  /// when its lines do not convert into each other. No unit fails the meal. The read model allocates pantry stock
+  /// once and aggregates the visible deficits; stock-satisfied requirements are retained invisibly so another meal
+  /// cannot reuse them.
   ///
   /// Returns the number of newly visible requirement rows so a caller can announce the outcome.
   ///
@@ -297,98 +399,91 @@ class ShoppingRepository {
     final before = (await _resolveVisible(
       await _query(userId).get(),
     )).expand((item) => item.ids).toSet();
-    final requirements =
-        <int, ({Ingredient ingredient, double quantity, String unit})>{};
     final rows =
         await (_db.select(_db.recipeIngredients).join([
-              innerJoin(
-                _db.ingredients,
-                _db.ingredients.id.equalsExp(
-                  _db.recipeIngredients.ingredientId,
+                innerJoin(
+                  _db.ingredients,
+                  _db.ingredients.id.equalsExp(
+                    _db.recipeIngredients.ingredientId,
+                  ),
                 ),
-              ),
-            ])..where(
-              _db.recipeIngredients.recipeId.equals(recipeId) &
-                  _db.recipeIngredients.isOptional.equals(false),
-            ))
+              ])
+              ..where(
+                _db.recipeIngredients.recipeId.equals(recipeId) &
+                    _db.recipeIngredients.isOptional.equals(false),
+              )
+              ..orderBy([OrderingTerm.asc(_db.recipeIngredients.id)]))
             .get();
 
+    final requirements =
+        <int, List<({String name, double quantity, String unit})>>{};
     for (final row in rows) {
       final recipeIngredient = row.readTable(_db.recipeIngredients);
       final ingredient = row.readTable(_db.ingredients);
-      final pantryRow =
-          await (_db.select(_db.pantryItems)..where(
-                (t) =>
-                    t.userId.equals(userId) &
-                    t.ingredientId.equals(recipeIngredient.ingredientId),
-              ))
-              .getSingleOrNull();
-      final String recipeUnit = canonicalUnitFor(recipeIngredient.unit);
-      final double scaled = recipeQuantityForServings(
-        quantity: recipeIngredient.quantity,
-        servings: servings,
-        yieldCount: recipe.yieldCount,
-      );
-      var unit = canonicalUnitFor(pantryRow?.unit ?? recipeIngredient.unit);
-      var normalized = normalizeUnit(
-        quantity: scaled,
+      // Only tidies the spelling: a recipe's spoons stay spoons.
+      final line = normalizeUnit(
+        quantity: recipeQuantityForServings(
+          quantity: recipeIngredient.quantity,
+          servings: servings,
+          yieldCount: recipe.yieldCount,
+        ),
         unit: recipeIngredient.unit,
-        canonicalUnit: unit,
+        canonicalUnit: null,
         canonicalName: ingredient.canonicalName,
-      );
-      if (normalized == null) {
-        // The pantry holds this in a unit the recipe's cannot convert to (brown sugar stocked as "units", needed in
-        // g). The stock cannot be netted, so the whole amount goes on the list in the recipe's own unit rather than
-        // failing the meal's add.
-        unit = recipeUnit;
-        normalized = normalizeUnit(
-          quantity: scaled,
-          unit: recipeIngredient.unit,
-          canonicalUnit: unit,
-          canonicalName: ingredient.canonicalName,
+      )!;
+      final lines = requirements.putIfAbsent(ingredient.id, () => []);
+      var merged = false;
+      for (var i = 0; i < lines.length && !merged; i++) {
+        final total = _sum(
+          (quantity: lines[i].quantity, unit: lines[i].unit),
+          (quantity: line.quantity, unit: line.unit),
+          ingredient.canonicalName,
         );
-      }
-      if (normalized == null) {
-        throw PantryUnitMismatchException(
-          ingredientId: ingredient.id,
-          canonicalName: ingredient.canonicalName,
-          existingUnit: unit,
-          incomingUnit: recipeIngredient.unit,
+        if (total == null) continue;
+        lines[i] = (
+          name: ingredient.canonicalName,
+          quantity: total.quantity,
+          unit: total.unit,
         );
+        merged = true;
       }
-      final prior = requirements[ingredient.id];
-      requirements[ingredient.id] = (
-        ingredient: ingredient,
-        quantity: normalized.quantity + (prior?.quantity ?? 0),
-        unit: unit,
-      );
+      if (!merged) {
+        lines.add((
+          name: ingredient.canonicalName,
+          quantity: line.quantity,
+          unit: line.unit,
+        ));
+      }
     }
-    for (final requirement in requirements.values) {
-      final ingredient = requirement.ingredient;
+
+    for (final MapEntry(key: ingredientId, value: lines)
+        in requirements.entries) {
       final existing =
           await (_db.select(_db.shoppingListItems)..where(
                 (t) =>
                     t.userId.equals(userId) &
-                    t.ingredientId.equals(ingredient.id) &
+                    t.ingredientId.equals(ingredientId) &
                     t.sourceMealPlanEntryId.equals(sourceMealPlanEntryId),
               ))
-              .getSingleOrNull();
-      if (existing != null) continue;
+              .get();
+      if (existing.isNotEmpty) continue;
 
-      await _db
-          .into(_db.shoppingListItems)
-          .insert(
-            ShoppingListItemsCompanion.insert(
-              userId: userId,
-              ingredientId: ingredient.id,
-              name: ingredient.canonicalName,
-              quantity: Value(requirement.quantity),
-              unit: Value(requirement.unit),
-              source: Value(ShoppingSource.mealPlan.dbValue),
-              isRequirement: const Value(true),
-              sourceMealPlanEntryId: Value(sourceMealPlanEntryId),
-            ),
-          );
+      for (final line in lines) {
+        await _db
+            .into(_db.shoppingListItems)
+            .insert(
+              ShoppingListItemsCompanion.insert(
+                userId: userId,
+                ingredientId: ingredientId,
+                name: line.name,
+                quantity: Value(line.quantity),
+                unit: Value(line.unit),
+                source: Value(ShoppingSource.mealPlan.dbValue),
+                isRequirement: const Value(true),
+                sourceMealPlanEntryId: Value(sourceMealPlanEntryId),
+              ),
+            );
+      }
     }
     return (await _resolveVisible(
       await _query(userId).get(),

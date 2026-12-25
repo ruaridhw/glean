@@ -165,6 +165,10 @@ void main() {
     });
   });
 
+  test('a counted pantry quantity reads as a kitchen fraction', () {
+    expect(formatPantryQuantity(1.5, 'units'), '1½ units');
+  });
+
   group('formatQuantitySeed', () {
     test('drops a trailing ".0" for whole numbers', () {
       expect(formatQuantitySeed(3), '3');

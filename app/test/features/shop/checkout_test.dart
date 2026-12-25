@@ -10,8 +10,11 @@
 // on `ShopScreen`'s own rendering, which is the "UI half" this wave owns:
 // proof that the Shop tab's list correctly reflects the data layer's
 // data-preserving behaviour, live, with no `ref.invalidate` anywhere.
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glean/data/database.dart';
+import 'package:glean/data/providers/database_providers.dart';
 import 'package:glean/data/providers/repository_providers.dart';
 import 'package:glean/data/repositories/ingredients_repository.dart';
 import 'package:glean/data/repositories/pantry_repository.dart';
@@ -148,6 +151,50 @@ void main() {
         expect(find.text('Eggs'), findsNothing);
       },
     );
+
+    testWidgets('a missing spice arrives in the review as 1 units, not the '
+        'recipe\'s spoon amount', (WidgetTester tester) async {
+      final ingredient = await ingredients().resolveOrCreate(
+        canonicalName: 'ground cumin',
+        groupId: 'spices',
+      );
+      final db = harness.container.read(gleanDatabaseProvider);
+      final recipeId = await harness.container
+          .read(recipesRepositoryProvider)
+          .save(userId: 'test-user', title: 'Chilli', ingredients: const []);
+      final entryId = await harness.container
+          .read(planRepositoryProvider)
+          .addEntry(
+            userId: 'test-user',
+            recipeId: recipeId,
+            recipeTitle: 'Chilli',
+            servings: 1,
+          );
+      await db
+          .into(db.shoppingListItems)
+          .insert(
+            ShoppingListItemsCompanion.insert(
+              userId: 'test-user',
+              ingredientId: ingredient.id,
+              name: 'ground cumin',
+              quantity: const Value(2),
+              unit: const Value('tsp'),
+              source: const Value('meal_plan'),
+              isRequirement: const Value(true),
+              isChecked: const Value(true),
+              sourceMealPlanEntryId: Value(entryId),
+            ),
+          );
+
+      await harness.pumpAt(tester, AppRoutes.shop.path);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done shopping'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextField, '1'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'units'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'tsp'), findsNothing);
+    });
 
     testWidgets('cancelling the review leaves the checked Shopping items '
         'checked and the pantry empty', (WidgetTester tester) async {

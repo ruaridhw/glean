@@ -35,6 +35,7 @@ class ShoppingListItemView {
     required this.section,
     this.memberIds = const [],
     this.recipeTitles = const [],
+    this.neededFor = const [],
   });
 
   final int id;
@@ -55,6 +56,10 @@ class ShoppingListItemView {
   /// the entry's creation-time snapshot (so it survives the recipe being deleted). Unlike
   /// [sourceMealPlanEntryId], it keeps every source when several rows merge. Empty for manual and AI items.
   final List<String> recipeTitles;
+
+  /// The planned amounts behind a row for something tracked only as in stock or not, one per planned line and
+  /// never summed. [quantity] and [unit] are then null. Empty for every other row.
+  final List<({double quantity, String unit})> neededFor;
 
   /// The store section the row is grouped under, resolved through its ingredient.
   final StoreSection section;

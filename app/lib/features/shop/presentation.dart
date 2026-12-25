@@ -3,23 +3,25 @@
 library;
 
 import '../../data/models/shopping_list_item_view.dart';
+import '../../data/util/quantity_format.dart';
 
-/// Bold row label: "name · 200 g", or just the name when there's no quantity recorded.
+/// Bold row label: "name · 200 g", just the name when there's no quantity recorded, or "name, for 1 tsp + 2 tsp"
+/// for something that is only in stock or not, where the amounts say why it is wanted rather than how much to buy.
 String formatShoppingItemLabel(ShoppingListItemView item) {
+  if (item.neededFor.isNotEmpty) {
+    final String amounts = item.neededFor
+        .map((amount) => _amount(amount.quantity, amount.unit))
+        .join(' + ');
+    return '${item.name}, for $amounts';
+  }
   if (item.quantity == null) return item.name;
-  final String unit = item.unit ?? '';
-  final String quantity = <String>[
-    _formatQuantity(item.quantity!),
-    if (unit.isNotEmpty) unit,
-  ].join(' ');
-  return quantity.isEmpty ? item.name : '${item.name} · $quantity';
+  return '${item.name} · ${_amount(item.quantity!, item.unit ?? '')}';
 }
 
-String _formatQuantity(double quantity) {
-  return quantity == quantity.roundToDouble()
-      ? quantity.toStringAsFixed(0)
-      : quantity.toString();
-}
+String _amount(double quantity, String unit) => <String>[
+  formatQuantity(quantity, unit),
+  if (unit.isNotEmpty) unit,
+].join(' ');
 
 /// Every render of a plan-derived row carries a visible tag, so its origin is never a mystery after the
 /// insertion itself (done by the Plan feature via `ShoppingRepository.addGapsForRecipe`).

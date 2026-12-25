@@ -199,8 +199,8 @@ void main() {
         hasLength(1),
         reason: '300g needed, 200g owned: 100g still missing',
       );
-      expect(gaps.single.quantity, 100);
-      expect(gaps.single.unit, 'g');
+      expect(gaps.single.quantity, closeTo(0.1, 1e-9));
+      expect(gaps.single.unit, 'kg');
     },
   );
   for (final operation in ['delete', 'cook']) {
