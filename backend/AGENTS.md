@@ -392,7 +392,7 @@ cancelled run adds at most one more read, at the step that notices.
 `verify_cognito_token(request, credentials)` is a FastAPI dependency:
 - Fetches JWKS from Cognito, cached with `lru_cache`
 - On unknown `kid`: cache-bust and retry once
-- Validates RS256 sig, audience, issuer, expiry
+- Validates RS256 sig, issuer, expiry, and audience when the token has one (Cognito access tokens, which the app sends, do not)
 - Returns the Cognito `sub`, which keys the per-user rate limit
 
 ### Receipt OCR modes
