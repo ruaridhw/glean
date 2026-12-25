@@ -288,3 +288,83 @@ def test_a_described_purchase_is_asked_at_temperature_zero() -> None:
     describe_purchase(DescribeRequest(text="a pack of sausages"), llm_router=llm_router)
 
     assert llm_router.invoke.call_args.kwargs["temperature"] == 0
+
+
+def _textract_reading(items: list[tuple[str, str]], text: list[str]) -> dict:
+    """Textract's answer: the table of items it recognised, and every line of text it read."""
+    return {
+        "ExpenseDocuments": [
+            {
+                "LineItemGroups": [
+                    {
+                        "LineItems": [
+                            {
+                                "LineItemExpenseFields": [
+                                    {"Type": {"Text": "ITEM"}, "ValueDetection": {"Text": name, "Confidence": 99.0}},
+                                    {"Type": {"Text": "PRICE"}, "ValueDetection": {"Text": price, "Confidence": 99.0}},
+                                ]
+                            }
+                            for name, price in items
+                        ]
+                    }
+                ],
+                "Blocks": [{"BlockType": "PAGE"}, *({"BlockType": "LINE", "Text": line} for line in text)],
+            }
+        ]
+    }
+
+
+def _asked(client: TestClient, auth_headers: dict[str, str], reading: dict) -> tuple[dict, dict]:
+    """What the model is sent for a photo Textract reads as *reading*: the message, and the call's options."""
+    mock_textract = MagicMock()
+    mock_textract.analyze_expense.return_value = reading
+    llm_router = MagicMock()
+    llm_router.invoke.return_value = _mock_scan_response()
+    app.dependency_overrides[get_llm_router] = lambda: llm_router
+    with patch("boto3.client", side_effect=lambda name, **_: MagicMock() if name == "s3" else mock_textract):
+        response = client.post(
+            "/receipts/scan", headers=auth_headers, files={"file": ("receipt.jpg", b"fake", "image/jpeg")}
+        )
+    assert response.status_code == 200
+    kwargs = llm_router.invoke.call_args.kwargs
+    return json.loads(kwargs["user"]), kwargs
+
+
+def test_an_item_missing_from_textracts_table_still_reaches_the_model(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    reading = _textract_reading(
+        [("Semi Skimmed Milk", "£1.20")],
+        ["1 Semi Skimmed Milk", "1.13l, 2 Pints", "£1.20", "1 Large Free Range Eggs 6", "£2.50"],
+    )
+
+    message, _ = _asked(client, auth_headers, reading)
+
+    assert [item["name"] for item in message["items"]] == ["Semi Skimmed Milk"]
+    assert message["lines"] == ["1 Semi Skimmed Milk", "1.13l, 2 Pints", "£1.20", "1 Large Free Range Eggs 6", "£2.50"]
+
+
+def test_payment_details_are_not_sent_to_the_model(client: TestClient, auth_headers: dict[str, str]) -> None:
+    kept = ["1 First Aid Kit", "1 Cardamom Pods 25g", "1 Olive Oil 1000ml", "Cc £1.50", "Clubcard savings -£0.50"]
+    private = [
+        "Visa Debit",
+        "MASTERCARD CONTACTLESS",
+        "**** **** **** 1234",
+        "XXXXXXXXXXXX1234",
+        "Auth code 004512",
+        "Merchant ID 12345",
+        "Clubcard 634004 0123 4567 8901",
+        "Tel 0345 610 2902",
+    ]
+
+    message, _ = _asked(client, auth_headers, _textract_reading([], [*kept, *private]))
+
+    assert message["lines"] == kept
+
+
+def test_the_reply_limit_allows_for_items_the_table_missed(client: TestClient, auth_headers: dict[str, str]) -> None:
+    text = [line for n in range(20) for line in (f"1 Item {n} 100g", "£1.00")]
+
+    _, kwargs = _asked(client, auth_headers, _textract_reading([("Item 0 100g", "£1.00")], text))
+
+    assert kwargs["max_tokens"] == reply_token_limit(line_count=20)
