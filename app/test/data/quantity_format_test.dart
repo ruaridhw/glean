@@ -24,4 +24,14 @@ void main() {
       expect(formatQuantity(0.5, unit), '0.5', reason: unit);
     }
   });
+
+  test('reads as zero exactly when it is written as 0', () {
+    for (final quantity in [0.0, 0.0001, 0.00499, 0.005, 0.01, 1.0]) {
+      expect(
+        readsAsZero(quantity),
+        formatQuantity(quantity, 'g') == '0',
+        reason: '$quantity',
+      );
+    }
+  });
 }

@@ -576,12 +576,12 @@ void main() {
         await expectRow(2, 'pack');
       });
 
-      test('undo never goes below zero', () async {
+      test('undo removes a row it would leave with nothing', () async {
         await add('mince', 500, 'g');
         final receipt = await checkout('mince', 500, 'g');
         await edit(quantity: 200);
         await repository.undoAdditions(userId: userId, receipt: receipt);
-        await expectRow(0, 'g');
+        expect(await repository.getAll(userId), isEmpty);
       });
 
       test('undo keeps what was added to a row the checkout created', () async {
@@ -589,13 +589,6 @@ void main() {
         await add('mince', 200, 'g');
         await repository.undoAdditions(userId: userId, receipt: receipt);
         await expectRow(200, 'g');
-      });
-
-      test('undo returns an emptied row to how it was', () async {
-        await storeRaw('brown sugar', 0, 'units', unitPrice: 2);
-        final receipt = await checkout('brown sugar', 500, 'g');
-        await repository.undoAdditions(userId: userId, receipt: receipt);
-        await expectRow(0, 'units', price: 2);
       });
     });
 

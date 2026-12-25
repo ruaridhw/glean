@@ -15,7 +15,6 @@ import '../models/meal_thumb.dart';
 import '../models/user_config_view.dart';
 import '../util/recipe_servings.dart';
 import '../util/week.dart';
-import 'catalogue_repository.dart';
 import 'pantry_repository.dart';
 
 /// The history window Generate sends: twelve weeks of cooked meals. The backend leaves out anything cooked
@@ -104,12 +103,10 @@ bool _sameShopping(List<ShoppingListItem> a, List<ShoppingListItem> b) {
 }
 
 class PlanRepository {
-  PlanRepository(this._db, this._pantry)
-    : _catalogue = CatalogueRepository(_db);
+  PlanRepository(this._db, this._pantry);
 
   final GleanDatabase _db;
   final PantryRepository _pantry;
-  final CatalogueRepository _catalogue;
 
   /// Entries whose `plannedDate` falls in the week starting [weekStart] (a Monday, see `startOfWeek`), ordered by
   /// date then insertion. Cooked entries are included; callers exclude them from "left to plan" counts via
@@ -737,7 +734,7 @@ class PlanRepository {
   /// If the recipe was deleted since, only the entry is stamped cooked.
   ///
   /// An ingredient whose amount cannot be converted into its pantry row's unit is recorded with nothing
-  /// deducted. Returns the names of those, leaving out ingredients tracked by presence.
+  /// deducted. Returns the names of those. Ingredients tracked by presence are never deducted or named.
   Future<List<String>> markCooked({
     required int entryId,
     required String userId,
@@ -788,9 +785,7 @@ class PlanRepository {
             unit: recipeIngredient.unit,
             now: effectiveNow,
           );
-          if (delta != null &&
-              delta.isUnconverted &&
-              await _catalogue.trackingModeOf(ingredient) != 'presence') {
+          if (delta != null && delta.isUnconverted) {
             untouched.add(ingredient.canonicalName);
           }
           if (delta != null) {

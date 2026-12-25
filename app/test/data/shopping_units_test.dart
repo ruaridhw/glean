@@ -139,6 +139,24 @@ void main() {
       expect(item.quantity, closeTo((236.59 - 100) / 236.59, 1e-9));
     });
 
+    test('a shortfall too small to show counts as in stock', () async {
+      await stock('beef', 453, 'g');
+
+      await planned([('beef', 1, 'lb')]);
+
+      expect(await list(), isEmpty);
+    });
+
+    test('shortfalls too small to show alone are listed once together they '
+        'show', () async {
+      await stock('beef', 453, 'g');
+      await planned([('beef', 1, 'lb')]);
+      await planned([('beef', 0.004, 'lb')]);
+      await planned([('beef', 0.004, 'lb')]);
+
+      expect(await labels(), ['beef · 0.01 lb']);
+    });
+
     test('an empty recipe amount adds no visible row', () async {
       await planned([('sea salt', 0, '')]);
 

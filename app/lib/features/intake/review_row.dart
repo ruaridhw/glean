@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:glean/data/util/unit_normalization.dart';
 import 'package:glean/router/intake_params.dart';
 
 import '../pantry/pantry_presentation.dart';
@@ -18,7 +19,6 @@ class ReviewRow {
       ),
       unitController = TextEditingController(text: draft.unit),
       confidence = draft.confidence,
-      unitPrice = draft.unitPrice,
       groupId = draft.groupId,
       sourceRowIds = draft.sourceRowIds;
 
@@ -33,7 +33,6 @@ class ReviewRow {
   final TextEditingController unitController;
   ReviewItemDraft _proposal;
   double confidence;
-  double? unitPrice;
   String? groupId;
 
   /// Whether this row will be persisted at all: clearing the name is an alternate way to drop a row.
@@ -42,6 +41,22 @@ class ReviewRow {
   /// Null for anything unparseable, non-finite, zero or negative; there is deliberately no fallback (see
   /// `parsePositiveQuantity`).
   double? get parsedQuantity => parsePositiveQuantity(quantityController.text);
+
+  /// The proposed price per one of the unit now in the field: null when the proposed unit does not convert into
+  /// it. Derived from the proposal every time, so typing the unit back restores it.
+  double? get unitPrice {
+    final double? price = _proposal.unitPrice;
+    if (price == null) return null;
+    String orUnits(String unit) => unit.trim().isEmpty ? 'units' : unit;
+    final NormalizeResult? one = normalizeUnit(
+      quantity: 1,
+      unit: orUnits(_proposal.unit),
+      canonicalUnit: orUnits(unitController.text),
+      // The scanned name, so that retyping the name leaves the price alone.
+      canonicalName: _proposal.name,
+    );
+    return one == null ? null : price / one.quantity;
+  }
 
   /// Adopt refined values only in fields the user has not edited.
   void refine(ReviewItemDraft proposal) {
@@ -56,7 +71,6 @@ class ReviewRow {
     }
     if (groupId == _proposal.groupId) groupId = proposal.groupId;
     confidence = proposal.confidence;
-    unitPrice = proposal.unitPrice;
     _proposal = proposal;
   }
 

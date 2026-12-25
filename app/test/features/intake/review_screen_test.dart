@@ -314,6 +314,66 @@ void main() {
       },
     );
 
+    group('a scanned price is per the scanned unit', () {
+      const flour = ReviewArgs(
+        destination: ReviewDestination.pantry,
+        items: <ReviewItemDraft>[
+          ReviewItemDraft(
+            reviewId: 'a',
+            name: 'flour',
+            quantity: 1,
+            unit: 'kg',
+            unitPrice: 4,
+            confidence: 1,
+            groupId: 'pasta_and_rice',
+          ),
+        ],
+      );
+
+      Future<void> type(WidgetTester tester, String from, String to) async {
+        await tester.enterText(find.widgetWithText(TextField, from), to);
+        await tester.pumpAndSettle();
+      }
+
+      Future<(double, String, double?)> confirm(WidgetTester tester) async {
+        await tester.tap(find.text('Add 1 item'));
+        await tester.pumpAndSettle();
+        final row = (await tester.runAsync(
+          () => pantry.getAll('test-user'),
+        ))!.single;
+        return (row.quantity, row.unit, row.unitPrice);
+      }
+
+      testWidgets('and is carried across to a unit that converts', (
+        tester,
+      ) async {
+        await pumpReview(tester, flour);
+        await type(tester, 'kg', 'g');
+        await type(tester, '1', '1000');
+
+        expect(await confirm(tester), (1000, 'g', 0.004));
+      });
+
+      testWidgets('and is dropped for a unit that does not convert', (
+        tester,
+      ) async {
+        await pumpReview(tester, flour);
+        await type(tester, 'kg', 'pack');
+
+        expect(await confirm(tester), (1, 'pack', null));
+      });
+
+      testWidgets('and comes back with the scanned unit, whatever the name is '
+          'changed to', (tester) async {
+        await pumpReview(tester, flour);
+        await type(tester, 'kg', 'pack');
+        await type(tester, 'flour', 'spelt');
+        await type(tester, 'pack', 'kg');
+
+        expect(await confirm(tester), (1000, 'g', 0.004));
+      });
+    });
+
     testWidgets('an unclassified pantry row is confirmed as is, stored with no '
         'ingredient group', (WidgetTester tester) async {
       await pumpReview(

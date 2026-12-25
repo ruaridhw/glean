@@ -20,10 +20,16 @@ const Map<int, String> _kitchenFractions = <int, String>{
   75: '¾',
 };
 
+// [quantity] at the precision shown.
+int _hundredths(double quantity) => (quantity * 100).round();
+
+/// Whether [formatQuantity] writes [quantity] as 0.
+bool readsAsZero(double quantity) => _hundredths(quantity) == 0;
+
 /// [quantity] as text, without [unit]: at most 2 decimals, and a quarter, half or three quarters written as ¼ ½ ¾
 /// for spoons, cups and counts.
 String formatQuantity(double quantity, String unit) {
-  final int hundredths = (quantity * 100).round();
+  final int hundredths = _hundredths(quantity);
   final int whole = hundredths ~/ 100;
   final int rest = hundredths.remainder(100);
   if (rest == 0) return '$whole';
