@@ -62,51 +62,55 @@ class _SizeSheetState extends State<SizeSheet> {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final int count = _entries.length;
 
-    return Padding(
-      key: const Key('sizes.sheet'),
-      padding: EdgeInsets.fromLTRB(
-        tokens.spacing.lg,
-        0,
-        tokens.spacing.lg,
-        tokens.spacing.lg + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(
-                    count == 1
-                        ? '1 item needs a size'
-                        : '$count items need a size',
-                    style: textTheme.titleLarge,
-                  ),
-                  SizedBox(height: tokens.spacing.sm),
-                  Text(
-                    'So recipes can use them up properly.',
-                    style: textTheme.bodyMedium,
-                  ),
-                  SizedBox(height: tokens.spacing.md),
-                  for (var i = 0; i < count; i++) _row(context, i),
-                ],
+    // The sheet is not inset from the system navigation bar for us.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        key: const Key('sizes.sheet'),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacing.lg,
+          0,
+          tokens.spacing.lg,
+          tokens.spacing.lg + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      count == 1
+                          ? '1 item needs a size'
+                          : '$count items need a size',
+                      style: textTheme.titleLarge,
+                    ),
+                    SizedBox(height: tokens.spacing.sm),
+                    Text(
+                      'So recipes can use them up properly.',
+                      style: textTheme.bodyMedium,
+                    ),
+                    SizedBox(height: tokens.spacing.md),
+                    for (var i = 0; i < count; i++) _row(context, i),
+                  ],
+                ),
               ),
             ),
-          ),
-          SizedBox(height: tokens.spacing.sm),
-          FilledButton(
-            key: const Key('sizes.confirm'),
-            onPressed: _entries.every((e) => e.answer != null)
-                ? () => Navigator.of(
-                    context,
-                  ).pop([for (final entry in _entries) entry.answer!])
-                : null,
-            child: Text(widget.actionLabel),
-          ),
-        ],
+            SizedBox(height: tokens.spacing.sm),
+            FilledButton(
+              key: const Key('sizes.confirm'),
+              onPressed: _entries.every((e) => e.answer != null)
+                  ? () => Navigator.of(
+                      context,
+                    ).pop([for (final entry in _entries) entry.answer!])
+                  : null,
+              child: Text(widget.actionLabel),
+            ),
+          ],
+        ),
       ),
     );
   }
