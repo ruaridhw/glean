@@ -9,6 +9,7 @@
 import 'package:drift/drift.dart';
 
 import '../database.dart';
+import '../models/effective_ingredient.dart';
 import '../models/shopping_list_item_view.dart';
 import '../models/store_section.dart';
 import 'catalogue_repository.dart';
@@ -84,7 +85,22 @@ class ShoppingRepository {
     rows,
     await _householdSections(rows),
     await _presenceTracked(rows),
+    await _effectiveIngredients(rows),
   );
+
+  // The catalogue's rules for each of the rows' ingredients that has a catalogue item, by ingredient id.
+  Future<Map<int, EffectiveIngredient>> _effectiveIngredients(
+    List<TypedResult> rows,
+  ) async {
+    final ingredients = {
+      for (final joined in rows)
+        joined.readTable(_db.ingredients).id: joined.readTable(_db.ingredients),
+    };
+    return {
+      for (final ingredient in ingredients.values)
+        ingredient.id: ?await _catalogue.effectiveFor(ingredient),
+    };
+  }
 
   // The ids of the rows' ingredients that are only ever in stock or not.
   Future<Set<int>> _presenceTracked(List<TypedResult> rows) async {
@@ -120,6 +136,7 @@ class ShoppingRepository {
     List<TypedResult> rows,
     Map<String, String> householdSections,
     Set<int> presenceTracked,
+    Map<int, EffectiveIngredient> effective,
   ) {
     // What is left of each pantry row, in its own unit, so it is spent once whatever units the meals ask in.
     final remainingStock = <int, double>{};
@@ -173,7 +190,13 @@ class ShoppingRepository {
       final String unit = row.unit ?? 'units';
       double missing = needed;
       if (stock != null && needed > 0) {
-        final double? wanted = _convert(needed, unit, stock.unit, row.name);
+        final double? wanted = _convert(
+          needed,
+          unit,
+          stock.unit,
+          row.name,
+          effective[row.ingredientId],
+        );
         if (wanted != null) {
           final double available = remainingStock.putIfAbsent(
             stock.id,
@@ -198,6 +221,7 @@ class ShoppingRepository {
           memberIds: [row.id],
           recipeTitles: titles,
         ),
+        effective[row.ingredientId],
       );
     }
     // Judged once merged, since shortfalls too small to show can add up to one that does.
@@ -214,10 +238,11 @@ class ShoppingRepository {
   }
 
   // Merges [next] into the row of the same ingredient and cart state whose unit it converts to, or adds it on its
-  // own. Rows sharing a unit keep it; convertible units meet in the base unit.
+  // own. Rows sharing a unit keep it; convertible units meet in the unit `_sum` chooses.
   void _addCounted(
     List<ShoppingListItemView> counted,
     ShoppingListItemView next,
+    EffectiveIngredient? ingredient,
   ) {
     for (var i = 0; i < counted.length; i++) {
       final prior = counted[i];
@@ -229,6 +254,7 @@ class ShoppingRepository {
         (quantity: prior.quantity!, unit: prior.unit!),
         (quantity: next.quantity!, unit: next.unit!),
         next.name,
+        ingredient,
       );
       if (total == null) continue;
       counted[i] = ShoppingListItemView(
@@ -250,26 +276,47 @@ class ShoppingRepository {
     counted.add(next);
   }
 
-  // [a] plus [b], in their shared unit or else [a]'s base unit. Null when they do not convert.
+  // [a] plus [b], in their shared unit, else a weight or volume if either is one, else the smaller of the two
+  // counts (cloves rather than bulbs). Null when they do not convert.
   ({double quantity, String unit})? _sum(
     ({double quantity, String unit}) a,
     ({double quantity, String unit}) b,
     String name,
+    EffectiveIngredient? ingredient,
   ) {
-    final String unit = a.unit == b.unit ? a.unit : canonicalUnitFor(a.unit);
-    final double? first = _convert(a.quantity, a.unit, unit, name);
-    final double? second = _convert(b.quantity, b.unit, unit, name);
+    var unit = a.unit;
+    if (a.unit != b.unit) {
+      final first = canonicalUnitFor(a.unit);
+      final second = canonicalUnitFor(b.unit);
+      const measures = {'g', 'ml'};
+      if (measures.contains(first)) {
+        unit = first;
+      } else if (measures.contains(second)) {
+        unit = second;
+      } else {
+        final double? one = _convert(1, first, second, name, ingredient);
+        unit = one != null && one > 1 ? second : first;
+      }
+    }
+    final double? first = _convert(a.quantity, a.unit, unit, name, ingredient);
+    final double? second = _convert(b.quantity, b.unit, unit, name, ingredient);
     if (first == null || second == null) return null;
     return (quantity: first + second, unit: unit);
   }
 
-  double? _convert(double quantity, String from, String to, String name) =>
-      normalizeUnit(
-        quantity: quantity,
-        unit: from,
-        canonicalUnit: to,
-        canonicalName: name,
-      )?.quantity;
+  double? _convert(
+    double quantity,
+    String from,
+    String to,
+    String name,
+    EffectiveIngredient? ingredient,
+  ) => normalizeUnit(
+    quantity: quantity,
+    unit: from,
+    canonicalUnit: to,
+    canonicalName: name,
+    ingredient: ingredient,
+  )?.quantity;
 
   ShoppingListItemView _mapRow(
     ShoppingListItem row,
@@ -435,12 +482,14 @@ class ShoppingRepository {
         canonicalName: ingredient.canonicalName,
       )!;
       final lines = requirements.putIfAbsent(ingredient.id, () => []);
+      final effective = await _catalogue.effectiveFor(ingredient);
       var merged = false;
       for (var i = 0; i < lines.length && !merged; i++) {
         final total = _sum(
           (quantity: lines[i].quantity, unit: lines[i].unit),
           (quantity: line.quantity, unit: line.unit),
           ingredient.canonicalName,
+          effective,
         );
         if (total == null) continue;
         lines[i] = (

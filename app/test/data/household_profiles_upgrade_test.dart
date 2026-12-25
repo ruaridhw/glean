@@ -21,7 +21,7 @@ Future<File> _fixtureFile(int version) async {
   return file;
 }
 
-/// The schema a database file holds, in the shape `schema_v9_snapshot.sql` is written: every object's `sql` as
+/// The schema a database file holds, in the shape `schema_v10_snapshot.sql` is written: every object's `sql` as
 /// SQLite stores it, ordered by type then name.
 String _schemaOf(Database raw) {
   final rows = raw.select(
@@ -101,6 +101,12 @@ void main() {
         currentVersion,
       );
       final Map<String, List<List<Object?>>> rowsAfter = _dump(after);
+      // The upgrade clears the last full sync, so the next one is full.
+      if (rowsBefore['catalogue_sync_state'] case final rows?) {
+        rowsBefore['catalogue_sync_state'] = [
+          for (final row in rows) [...row.take(3), ''],
+        ];
+      }
       for (final String table in rowsBefore.keys) {
         // A later step may append columns (v7 adds `user_config.ratings_explainer_seen`), so each row is compared
         // on the columns the old file already had.
@@ -126,7 +132,7 @@ void main() {
       // stops a fixture for a version no build wrote from passing as a real upgrade.
       expect(
         _schemaOf(after),
-        File('test/data/fixtures/schema_v9_snapshot.sql').readAsStringSync(),
+        File('test/data/fixtures/schema_v10_snapshot.sql').readAsStringSync(),
         reason: 'the upgrade lands on the schema the snapshot pins',
       );
     });

@@ -297,10 +297,10 @@ class PantryRepository {
         final previous = before[id];
         final held = previous == null || previous.quantity <= 0
             ? null
-            : _convert(
+            : await _convert(
                 _amountOf(previous),
                 after.unit,
-                (await _ingredientById(id)).canonicalName,
+                await _ingredientById(id),
               );
         additions.add(
           PantryAddition(
@@ -328,17 +328,15 @@ class PantryRepository {
       for (final addition in receipt.additions) {
         final row = await _rowFor(userId, addition.ingredientId);
         if (row == null) continue;
-        final name = (await _ingredientById(
-          addition.ingredientId,
-        )).canonicalName;
-        final added = _convert(
+        final ingredient = await _ingredientById(addition.ingredientId);
+        final added = await _convert(
           (
             quantity: addition.quantityAdded,
             unit: addition.unit,
             unitPrice: null,
           ),
           row.unit,
-          name,
+          ingredient,
         );
         if (added == null) continue;
         final double left = row.quantity - added.quantity;
@@ -356,7 +354,11 @@ class PantryRepository {
         if (previous != null) {
           restored = restored.copyWith(
             unitPrice: Value(
-              _convert(_amountOf(previous), row.unit, name)?.unitPrice,
+              (await _convert(
+                _amountOf(previous),
+                row.unit,
+                ingredient,
+              ))?.unitPrice,
             ),
             expiryDate: Value(previous.expiryDate),
           );
@@ -389,13 +391,23 @@ class PantryRepository {
   _Amount _amountOf(PantryItem row) =>
       (quantity: row.quantity, unit: row.unit, unitPrice: row.unitPrice);
 
-  /// [amount] counted in [target], its price with it, or null when no conversion connects the two units.
-  _Amount? _convert(_Amount amount, String target, String canonicalName) {
+  /// [amount] of [ingredient] counted in [target], its price with it, or null when no conversion connects the two
+  /// units. [byPiece] lets a count meet a weight through what one piece of the ingredient comes to.
+  Future<_Amount?> _convert(
+    _Amount amount,
+    String target,
+    Ingredient ingredient, {
+    bool byPiece = true,
+  }) async {
+    final effective = byPiece
+        ? await _catalogue.effectiveFor(ingredient)
+        : null;
     NormalizeResult? inTarget(double quantity) => normalizeUnit(
       quantity: quantity,
       unit: amount.unit,
       canonicalUnit: target,
-      canonicalName: canonicalName,
+      canonicalName: ingredient.canonicalName,
+      ingredient: effective,
     );
     final converted = inTarget(amount.quantity);
     if (converted == null) return null;
@@ -409,14 +421,14 @@ class PantryRepository {
 
   /// The one rule for how an amount of [ingredient] is stored, always in a canonical unit. While [held] has stock it
   /// is counted as that row is, and throws [PantryUnitMismatchException] if it cannot be. Otherwise a purchase is
-  /// counted in the ingredient's stock unit if it converts into it, and anything else in its own unit.
+  /// counted in the ingredient's stock unit if it converts into it, and anything else in its own unit. A new count
+  /// stays a count whatever one piece weighs, since "1" of something bought may be a whole pack.
   Future<_Amount> _stored(
     Ingredient ingredient,
     _Amount amount, {
     PantryItem? held,
     bool isPurchase = false,
   }) async {
-    final name = ingredient.canonicalName;
     final _Amount given = amount.unit.trim().isEmpty
         ? (
             quantity: amount.quantity,
@@ -425,11 +437,15 @@ class PantryRepository {
           )
         : amount;
     if (held != null && held.quantity > 0) {
-      final merged = _convert(given, canonicalUnitFor(held.unit), name);
+      final merged = await _convert(
+        given,
+        canonicalUnitFor(held.unit),
+        ingredient,
+      );
       if (merged != null) return merged;
       throw PantryUnitMismatchException(
         ingredientId: ingredient.id,
-        canonicalName: name,
+        canonicalName: ingredient.canonicalName,
         existingUnit: held.unit,
         incomingUnit: given.unit,
       );
@@ -437,8 +453,14 @@ class PantryRepository {
     final stockUnit = isPurchase ? await _stockUnit(ingredient) : null;
     final inStockUnit = stockUnit == null
         ? null
-        : _convert(given, canonicalUnitFor(stockUnit), name);
-    return inStockUnit ?? _convert(given, canonicalUnitFor(given.unit), name)!;
+        : await _convert(
+            given,
+            canonicalUnitFor(stockUnit),
+            ingredient,
+            byPiece: false,
+          );
+    return inStockUnit ??
+        (await _convert(given, canonicalUnitFor(given.unit), ingredient))!;
   }
 
   /// The unit the catalogue counts [ingredient] in: its item's for this household, else its group's. Null when it
@@ -470,10 +492,10 @@ class PantryRepository {
 
     if (existing != null) {
       // A row with stock converts by construction; an emptied one may not, and then only its price is at stake.
-      final before = _convert(
+      final before = await _convert(
         _amountOf(existing),
         added.unit,
-        ingredient.canonicalName,
+        ingredient,
       );
       final double kept = existing.quantity > 0 ? before!.quantity : 0;
       await (_db.update(
@@ -528,11 +550,7 @@ class PantryRepository {
         unit: unit ?? row.unit,
         unitPrice: null,
       ));
-      final repriced = _convert(
-        _amountOf(row),
-        edited.unit,
-        ingredient.canonicalName,
-      );
+      final repriced = await _convert(_amountOf(row), edited.unit, ingredient);
       await (_db.update(
         _db.pantryItems,
       )..where((t) => t.id.equals(row.id))).write(
@@ -626,10 +644,10 @@ class PantryRepository {
         unit.trim().isNotEmpty &&
         await _catalogue.trackingModeOf(ingredient) != 'presence';
     final wanted = measured
-        ? _convert(
+        ? await _convert(
             (quantity: amount, unit: unit, unitPrice: null),
             row.unit,
-            ingredient.canonicalName,
+            ingredient,
           )
         : null;
     var applied = wanted?.quantity ?? 0;
@@ -701,10 +719,10 @@ class PantryRepository {
       return;
     }
 
-    final returned = _convert(
+    final returned = await _convert(
       (quantity: amount, unit: unit, unitPrice: null),
       row.unit,
-      (await _ingredientById(ingredientId)).canonicalName,
+      await _ingredientById(ingredientId),
     );
     if (returned == null) return;
 

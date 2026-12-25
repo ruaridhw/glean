@@ -54,6 +54,19 @@ void main() {
   });
 
   group('formatIngredientLine', () {
+    test('reads parts of an ingredient as words', () {
+      expect(
+        formatIngredientLine(
+          const IngredientLine(
+            canonicalName: 'Mozzarella',
+            quantity: 2,
+            unit: 'slice',
+          ),
+        ),
+        '2 slices Mozzarella',
+      );
+    });
+
     test('formats ingredients with preparation and optional marker', () {
       expect(
         formatIngredientLine(

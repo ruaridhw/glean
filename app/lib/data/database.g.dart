@@ -6313,6 +6313,17 @@ class $CatalogueItemsTable extends CatalogueItems
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _stockAmountPerUnitMeta =
+      const VerificationMeta('stockAmountPerUnit');
+  @override
+  late final GeneratedColumn<String> stockAmountPerUnit =
+      GeneratedColumn<String>(
+        'stock_amount_per_unit',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6326,6 +6337,7 @@ class $CatalogueItemsTable extends CatalogueItems
     overrideUnopenedShelfLifeDays,
     overrideOnceOpenedShelfLifeDays,
     section,
+    stockAmountPerUnit,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6427,6 +6439,15 @@ class $CatalogueItemsTable extends CatalogueItems
         section.isAcceptableOrUnknown(data['section']!, _sectionMeta),
       );
     }
+    if (data.containsKey('stock_amount_per_unit')) {
+      context.handle(
+        _stockAmountPerUnitMeta,
+        stockAmountPerUnit.isAcceptableOrUnknown(
+          data['stock_amount_per_unit']!,
+          _stockAmountPerUnitMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -6480,6 +6501,10 @@ class $CatalogueItemsTable extends CatalogueItems
         DriftSqlType.string,
         data['${effectivePrefix}section'],
       ),
+      stockAmountPerUnit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stock_amount_per_unit'],
+      ),
     );
   }
 
@@ -6501,6 +6526,9 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
   final int? overrideUnopenedShelfLifeDays;
   final int? overrideOnceOpenedShelfLifeDays;
   final String? section;
+
+  /// JSON object: what one of each count unit comes to in the item's stock unit.
+  final String? stockAmountPerUnit;
   const CatalogueItem({
     required this.id,
     required this.name,
@@ -6513,6 +6541,7 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
     this.overrideUnopenedShelfLifeDays,
     this.overrideOnceOpenedShelfLifeDays,
     this.section,
+    this.stockAmountPerUnit,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6544,6 +6573,9 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
     if (!nullToAbsent || section != null) {
       map['section'] = Variable<String>(section);
     }
+    if (!nullToAbsent || stockAmountPerUnit != null) {
+      map['stock_amount_per_unit'] = Variable<String>(stockAmountPerUnit);
+    }
     return map;
   }
 
@@ -6574,6 +6606,9 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
       section: section == null && nullToAbsent
           ? const Value.absent()
           : Value(section),
+      stockAmountPerUnit: stockAmountPerUnit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stockAmountPerUnit),
     );
   }
 
@@ -6602,6 +6637,9 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
         json['overrideOnceOpenedShelfLifeDays'],
       ),
       section: serializer.fromJson<String?>(json['section']),
+      stockAmountPerUnit: serializer.fromJson<String?>(
+        json['stockAmountPerUnit'],
+      ),
     );
   }
   @override
@@ -6623,6 +6661,7 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
         overrideOnceOpenedShelfLifeDays,
       ),
       'section': serializer.toJson<String?>(section),
+      'stockAmountPerUnit': serializer.toJson<String?>(stockAmountPerUnit),
     };
   }
 
@@ -6638,6 +6677,7 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
     Value<int?> overrideUnopenedShelfLifeDays = const Value.absent(),
     Value<int?> overrideOnceOpenedShelfLifeDays = const Value.absent(),
     Value<String?> section = const Value.absent(),
+    Value<String?> stockAmountPerUnit = const Value.absent(),
   }) => CatalogueItem(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -6660,6 +6700,9 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
         ? overrideOnceOpenedShelfLifeDays.value
         : this.overrideOnceOpenedShelfLifeDays,
     section: section.present ? section.value : this.section,
+    stockAmountPerUnit: stockAmountPerUnit.present
+        ? stockAmountPerUnit.value
+        : this.stockAmountPerUnit,
   );
   CatalogueItem copyWithCompanion(CatalogueItemsCompanion data) {
     return CatalogueItem(
@@ -6685,6 +6728,9 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
           ? data.overrideOnceOpenedShelfLifeDays.value
           : this.overrideOnceOpenedShelfLifeDays,
       section: data.section.present ? data.section.value : this.section,
+      stockAmountPerUnit: data.stockAmountPerUnit.present
+          ? data.stockAmountPerUnit.value
+          : this.stockAmountPerUnit,
     );
   }
 
@@ -6705,7 +6751,8 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
           ..write(
             'overrideOnceOpenedShelfLifeDays: $overrideOnceOpenedShelfLifeDays, ',
           )
-          ..write('section: $section')
+          ..write('section: $section, ')
+          ..write('stockAmountPerUnit: $stockAmountPerUnit')
           ..write(')'))
         .toString();
   }
@@ -6723,6 +6770,7 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
     overrideUnopenedShelfLifeDays,
     overrideOnceOpenedShelfLifeDays,
     section,
+    stockAmountPerUnit,
   );
   @override
   bool operator ==(Object other) =>
@@ -6740,7 +6788,8 @@ class CatalogueItem extends DataClass implements Insertable<CatalogueItem> {
               this.overrideUnopenedShelfLifeDays &&
           other.overrideOnceOpenedShelfLifeDays ==
               this.overrideOnceOpenedShelfLifeDays &&
-          other.section == this.section);
+          other.section == this.section &&
+          other.stockAmountPerUnit == this.stockAmountPerUnit);
 }
 
 class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
@@ -6755,6 +6804,7 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
   final Value<int?> overrideUnopenedShelfLifeDays;
   final Value<int?> overrideOnceOpenedShelfLifeDays;
   final Value<String?> section;
+  final Value<String?> stockAmountPerUnit;
   final Value<int> rowid;
   const CatalogueItemsCompanion({
     this.id = const Value.absent(),
@@ -6768,6 +6818,7 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
     this.overrideUnopenedShelfLifeDays = const Value.absent(),
     this.overrideOnceOpenedShelfLifeDays = const Value.absent(),
     this.section = const Value.absent(),
+    this.stockAmountPerUnit = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CatalogueItemsCompanion.insert({
@@ -6782,6 +6833,7 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
     this.overrideUnopenedShelfLifeDays = const Value.absent(),
     this.overrideOnceOpenedShelfLifeDays = const Value.absent(),
     this.section = const Value.absent(),
+    this.stockAmountPerUnit = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -6800,6 +6852,7 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
     Expression<int>? overrideUnopenedShelfLifeDays,
     Expression<int>? overrideOnceOpenedShelfLifeDays,
     Expression<String>? section,
+    Expression<String>? stockAmountPerUnit,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6817,6 +6870,8 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
       if (overrideOnceOpenedShelfLifeDays != null)
         'override_once_opened_shelf_life_days': overrideOnceOpenedShelfLifeDays,
       if (section != null) 'section': section,
+      if (stockAmountPerUnit != null)
+        'stock_amount_per_unit': stockAmountPerUnit,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6833,6 +6888,7 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
     Value<int?>? overrideUnopenedShelfLifeDays,
     Value<int?>? overrideOnceOpenedShelfLifeDays,
     Value<String?>? section,
+    Value<String?>? stockAmountPerUnit,
     Value<int>? rowid,
   }) {
     return CatalogueItemsCompanion(
@@ -6850,6 +6906,7 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
           overrideOnceOpenedShelfLifeDays ??
           this.overrideOnceOpenedShelfLifeDays,
       section: section ?? this.section,
+      stockAmountPerUnit: stockAmountPerUnit ?? this.stockAmountPerUnit,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6896,6 +6953,9 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
     if (section.present) {
       map['section'] = Variable<String>(section.value);
     }
+    if (stockAmountPerUnit.present) {
+      map['stock_amount_per_unit'] = Variable<String>(stockAmountPerUnit.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6920,6 +6980,7 @@ class CatalogueItemsCompanion extends UpdateCompanion<CatalogueItem> {
             'overrideOnceOpenedShelfLifeDays: $overrideOnceOpenedShelfLifeDays, ',
           )
           ..write('section: $section, ')
+          ..write('stockAmountPerUnit: $stockAmountPerUnit, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -13955,6 +14016,7 @@ typedef $$CatalogueItemsTableCreateCompanionBuilder =
       Value<int?> overrideUnopenedShelfLifeDays,
       Value<int?> overrideOnceOpenedShelfLifeDays,
       Value<String?> section,
+      Value<String?> stockAmountPerUnit,
       Value<int> rowid,
     });
 typedef $$CatalogueItemsTableUpdateCompanionBuilder =
@@ -13970,6 +14032,7 @@ typedef $$CatalogueItemsTableUpdateCompanionBuilder =
       Value<int?> overrideUnopenedShelfLifeDays,
       Value<int?> overrideOnceOpenedShelfLifeDays,
       Value<String?> section,
+      Value<String?> stockAmountPerUnit,
       Value<int> rowid,
     });
 
@@ -14034,6 +14097,11 @@ class $$CatalogueItemsTableFilterComposer
 
   ColumnFilters<String> get section => $composableBuilder(
     column: $table.section,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stockAmountPerUnit => $composableBuilder(
+    column: $table.stockAmountPerUnit,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -14102,6 +14170,11 @@ class $$CatalogueItemsTableOrderingComposer
     column: $table.section,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get stockAmountPerUnit => $composableBuilder(
+    column: $table.stockAmountPerUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CatalogueItemsTableAnnotationComposer
@@ -14156,6 +14229,11 @@ class $$CatalogueItemsTableAnnotationComposer
 
   GeneratedColumn<String> get section =>
       $composableBuilder(column: $table.section, builder: (column) => column);
+
+  GeneratedColumn<String> get stockAmountPerUnit => $composableBuilder(
+    column: $table.stockAmountPerUnit,
+    builder: (column) => column,
+  );
 }
 
 class $$CatalogueItemsTableTableManager
@@ -14208,6 +14286,7 @@ class $$CatalogueItemsTableTableManager
                 Value<int?> overrideOnceOpenedShelfLifeDays =
                     const Value.absent(),
                 Value<String?> section = const Value.absent(),
+                Value<String?> stockAmountPerUnit = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CatalogueItemsCompanion(
                 id: id,
@@ -14222,6 +14301,7 @@ class $$CatalogueItemsTableTableManager
                 overrideOnceOpenedShelfLifeDays:
                     overrideOnceOpenedShelfLifeDays,
                 section: section,
+                stockAmountPerUnit: stockAmountPerUnit,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14239,6 +14319,7 @@ class $$CatalogueItemsTableTableManager
                 Value<int?> overrideOnceOpenedShelfLifeDays =
                     const Value.absent(),
                 Value<String?> section = const Value.absent(),
+                Value<String?> stockAmountPerUnit = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CatalogueItemsCompanion.insert(
                 id: id,
@@ -14253,6 +14334,7 @@ class $$CatalogueItemsTableTableManager
                 overrideOnceOpenedShelfLifeDays:
                     overrideOnceOpenedShelfLifeDays,
                 section: section,
+                stockAmountPerUnit: stockAmountPerUnit,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

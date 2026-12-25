@@ -76,6 +76,9 @@ _VAGUE_MEASURES = {
     "thumb": (2.5, "cm"),
     "thumbs": (2.5, "cm"),
 }
+# A part of an item is not one of it, so it keeps its own unit and never takes the item's piece weight.
+_PART_UNITS = {"slice": "slice", "slices": "slice", "leaf": "leaf", "leaves": "leaf"}
+# Each of these is the piece its item is counted in.
 _PIECE_WORDS = {
     "breast",
     "breasts",
@@ -83,16 +86,12 @@ _PIECE_WORDS = {
     "bulbs",
     "head",
     "heads",
-    "leaf",
-    "leaves",
     "rasher",
     "rashers",
     "roll",
     "rolls",
     "sheet",
     "sheets",
-    "slice",
-    "slices",
     "stalk",
     "stalks",
     "thigh",
@@ -323,6 +322,8 @@ def _parse_unit_word(raw_unit: str, quantity: float, name: str) -> tuple[str, fl
     if raw_unit in _VAGUE_MEASURES:
         factor, unit = _VAGUE_MEASURES[raw_unit]
         return name, quantity * factor, unit, None
+    if raw_unit in _PART_UNITS:
+        return name, quantity, _PART_UNITS[raw_unit], None
     if raw_unit in _PIECE_WORDS:
         return name, quantity, "pcs", None
     if raw_unit in {"cup", "cups"}:

@@ -67,6 +67,7 @@ class CatalogueItemDto {
     this.densityGPerMl,
     this.section,
     this.formerIds = const <String>[],
+    this.stockAmountPerUnit = const <String, double>{},
   });
 
   factory CatalogueItemDto.fromJson(Map<String, dynamic> json) =>
@@ -89,6 +90,11 @@ class CatalogueItemDto {
   /// Ids of items merged into this one; empty when none, or from a backend that does not send them yet.
   @JsonKey(defaultValue: <String>[])
   final List<String> formerIds;
+
+  /// What one of each count unit (`units`, `clove`) comes to in the item's stock unit; empty where unknown, or
+  /// from a backend that does not send it yet.
+  @JsonKey(defaultValue: <String, double>{})
+  final Map<String, double> stockAmountPerUnit;
 }
 
 /// A name, canonical or alias, that resolves to a catalogue item. [key] is what lookups match on.

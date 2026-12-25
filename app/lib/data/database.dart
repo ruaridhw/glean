@@ -46,7 +46,7 @@ class GleanDatabase extends _$GleanDatabase {
   GleanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration {
@@ -107,6 +107,9 @@ class GleanDatabase extends _$GleanDatabase {
           if (from < 9) {
             await _removeUsedUpPantryRows(m);
           }
+          if (from < 10) {
+            await _addPieceWeights(m);
+          }
         });
       },
       beforeOpen: (details) async {
@@ -131,14 +134,31 @@ class GleanDatabase extends _$GleanDatabase {
   // be renumbered by changing only the `from <` guard that calls it. Items keep a null section until the next sync.
   // A file older than v4 has just had `catalogue_items` created in its current shape, which already has `section`.
   Future<void> _addOverrideTables(Migrator m) async {
+    await _addCatalogueItemColumn(m, catalogueItems.section);
+    await m.createTable(ingredientOverrides);
+    await m.createTable(catalogueItemRedirects);
+  }
+
+  // What one piece of each item weighs, additive only. A delta sync would not resend items the catalogue changed
+  // before this build could read the weights, so the next sync is made a full one.
+  Future<void> _addPieceWeights(Migrator m) async {
+    await _addCatalogueItemColumn(m, catalogueItems.stockAmountPerUnit);
+    await customStatement(
+      "UPDATE catalogue_sync_state SET full_synced_at = ''",
+    );
+  }
+
+  // A file older than v4 has just had `catalogue_items` created in its current shape, which already has [column].
+  Future<void> _addCatalogueItemColumn(
+    Migrator m,
+    GeneratedColumn<Object> column,
+  ) async {
     final columns = await customSelect(
       'PRAGMA table_info(catalogue_items)',
     ).get();
-    if (!columns.any((c) => c.read<String>('name') == 'section')) {
-      await m.addColumn(catalogueItems, catalogueItems.section);
+    if (!columns.any((c) => c.read<String>('name') == column.name)) {
+      await m.addColumn(catalogueItems, column);
     }
-    await m.createTable(ingredientOverrides);
-    await m.createTable(catalogueItemRedirects);
   }
 
   // Moves ingredients from the 23 old categories onto ingredient groups: `category` becomes `group_id` (see

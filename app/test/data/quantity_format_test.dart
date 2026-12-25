@@ -34,4 +34,25 @@ void main() {
       );
     }
   });
+
+  test('counts read as words that agree with the number', () {
+    expect(formatAmount(1, 'units'), '1 unit');
+    expect(formatAmount(2, 'units'), '2 units');
+    expect(formatAmount(1, 'pcs'), '1 unit');
+    expect(formatAmount(0.5, 'clove'), '½ clove');
+    expect(formatAmount(1.5, 'units'), '1½ units');
+    expect(formatAmount(2, 'clove'), '2 cloves');
+    expect(formatAmount(1, 'pack'), '1 pack');
+    expect(formatAmount(2, 'bunch'), '2 bunches');
+    expect(formatAmount(2, 'leaf'), '2 leaves');
+    expect(formatAmount(1, 'slice'), '1 slice');
+    expect(formatAmount(0, 'units'), '0 units');
+  });
+
+  test('measures and unknown units read as stored', () {
+    expect(formatAmount(2, 'g'), '2 g');
+    expect(formatAmount(2, 'grams'), '2 grams');
+    expect(formatAmount(2, 'scoop'), '2 scoop');
+    expect(formatAmount(2, ''), '2');
+  });
 }

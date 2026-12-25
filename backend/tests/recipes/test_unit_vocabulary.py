@@ -29,6 +29,7 @@ def _fold(unit: str) -> str:
 def test_mobile_knows_every_unit_the_recipe_parser_can_emit() -> None:
     emitted = {unit for _, unit in parser._MEASURE_UNITS.values()}
     emitted |= {unit for _, unit in parser._VAGUE_MEASURES.values()}
+    emitted |= set(parser._PART_UNITS.values())
     # Written inline by the parser rather than listed in a table.
     emitted |= {"pcs", "units", "cup", "g", "ml"}
 
@@ -47,6 +48,8 @@ def test_mobile_measure_factors_match_the_recipe_parser() -> None:
 def test_mobile_folds_the_parser_spellings_onto_the_same_unit() -> None:
     for spelling in parser._COUNT_UNITS:
         assert _fold(spelling) == "units", spelling
+    for spelling, unit in parser._PART_UNITS.items():
+        assert _fold(spelling) == unit, spelling
     for spelling, (factor, unit) in parser._VAGUE_MEASURES.items():
         # A factor other than 1 is a measure the parser converts before the app sees it.
         if factor == 1:

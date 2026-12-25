@@ -96,7 +96,7 @@ void main() {
       ]);
       await addGaps(recipeId, entryId);
 
-      expect(await labels(), ['garlic · 1 units', 'garlic · 10 g']);
+      expect(await labels(), ['garlic · 1 unit', 'garlic · 10 g']);
     });
 
     test('a spoon requirement is stored and listed in spoons', () async {

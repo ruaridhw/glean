@@ -117,6 +117,13 @@ void main() {
       expect(before['user_config'], hasLength(1));
       expect(before['ingredients'], hasLength(11));
 
+      // The upgrade clears the last full sync, so the next one is full.
+      if (before['catalogue_sync_state'] case final rows?) {
+        before['catalogue_sync_state'] = [
+          for (final row in rows) [...row.take(3), ''],
+        ];
+      }
+
       // Opened twice: the second open must not touch anything again.
       for (var open = 0; open < 2; open++) {
         final db = GleanDatabase(NativeDatabase(file));
@@ -126,7 +133,7 @@ void main() {
 
       final upgraded = sqlite3.open(file.path);
       addTearDown(upgraded.close);
-      expect(upgraded.select('PRAGMA user_version').single.values.single, 9);
+      expect(upgraded.select('PRAGMA user_version').single.values.single, 10);
       for (final String table in columns.keys) {
         expect(
           _rowsOf(upgraded, table, columns[table]!),
