@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from glean.meal_plan.schemas import CompressedPantryItem
-from glean.receipts.schemas import INGREDIENT_CATEGORY_FOOD_GROUPS, IngredientCategory, ParsedIngredient
+from glean.receipts.schemas import INGREDIENT_CATEGORY_FOOD_GROUPS, IngredientCategory, ParsedIngredient, ScanResponse
 
 # Frozen wire examples, consumed by Flutter through its real decoder and
 # seeded SQLite repositories. Neither side parses the other side's source.
@@ -37,7 +37,8 @@ def test_taxonomy_matches_the_mobile_client_exactly() -> None:
     for wire in WIRE_ITEMS:
         # food_group is emitted, not accepted as an independent model input.
         parsed = ParsedIngredient.model_validate({key: value for key, value in wire.items() if key != "food_group"})
-        assert parsed.model_dump(mode="json") == wire
+        # A response without the newer size flag stays valid; the app ignores the flag when it is there.
+        assert parsed.model_dump(mode="json") == {**wire, "size_estimated": False}
 
 
 def test_taxonomy_matches_ingredient_category_literal() -> None:
@@ -178,3 +179,50 @@ def test_the_group_wins_where_category_and_group_disagree() -> None:
 def test_a_category_in_the_groups_own_fruit_family_is_kept() -> None:
     ingredient = _make_ingredient(ingredient_group="fruit", category="citrus")
     assert ingredient.category == "citrus"
+
+
+def test_a_size_the_model_does_not_mention_is_not_estimated() -> None:
+    assert _make_ingredient().size_estimated is False
+    assert _make_ingredient(size_estimated=None).size_estimated is False
+    assert _make_ingredient().model_dump()["size_estimated"] is False
+
+
+def test_an_estimated_size_is_reported_and_described_to_the_model() -> None:
+    assert _make_ingredient(size_estimated=True).model_dump()["size_estimated"] is True
+    schema = ParsedIngredient.model_json_schema()
+    assert schema["properties"]["size_estimated"]["description"]
+    assert "size_estimated" not in schema["required"]
+
+
+def _scan_reply(**bad: str) -> str:
+    """A model reply as raw JSON text, which is how NaN and Infinity arrive."""
+    fields = {"quantity": "500", "unit_price": "0.007", **bad}
+    broken = (
+        f'{{"name": "rice", "quantity": {fields["quantity"]}, "unit": "g", "unit_price": {fields["unit_price"]},'
+        ' "confidence": 0.9, "size_estimated": true}'
+    )
+    good = '{"name": "milk", "quantity": 1136, "unit": "ml", "unit_price": 0.001, "confidence": 0.95}'
+    return f'{{"items": [{broken}, {good}]}}'
+
+
+@pytest.mark.parametrize("quantity", ["NaN", "Infinity", "-Infinity", "0", "-2"])
+def test_an_unusable_quantity_becomes_one_unit_to_review_and_keeps_the_scan(quantity: str) -> None:
+    broken, good = ScanResponse.model_validate_json(_scan_reply(quantity=quantity)).items
+
+    assert (broken.name, broken.quantity, broken.unit) == ("rice", 1, "units")
+    assert broken.unit_price is None
+    assert broken.confidence == 0
+    assert broken.size_estimated is False
+    assert (good.quantity, good.unit, good.unit_price, good.confidence) == (1136, "ml", 0.001, 0.95)
+
+
+@pytest.mark.parametrize("unit_price", ["NaN", "Infinity", "0", "-1.35"])
+def test_an_unusable_price_is_dropped_and_the_quantity_kept(unit_price: str) -> None:
+    item = ScanResponse.model_validate_json(_scan_reply(unit_price=unit_price)).items[0]
+
+    assert item.unit_price is None
+    assert (item.quantity, item.unit, item.confidence, item.size_estimated) == (500, "g", 0.9, True)
+
+
+def test_a_counted_item_is_never_estimated() -> None:
+    assert _make_ingredient(unit="units", size_estimated=True).size_estimated is False

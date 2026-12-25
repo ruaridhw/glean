@@ -399,6 +399,10 @@ Controlled by `receipt_ocr_mode` in config (env var `RECEIPT_OCR_MODE`):
 - `"textract"` (default): upload image to S3 → AWS Textract expense analysis → LLM normalisation via OpenRouter
 - `"vision"`: send image directly to a vision-capable OpenRouter model selected by `LLMRouter` for `Feature.RECEIPT_SCAN`
 
+Anything sold by weight or volume comes back as its total in g or ml, estimated when no size is printed
+(`size_estimated`); both prompts share `receipts.service.QUANTITY_RULES`. Only a live run shows whether the model
+obeys them: `uv run python -m scripts.eval_receipt_sizes` (paid, about 31 small calls a repeat, `--repeat N`).
+
 ### Testing
 
 Tests override the auth dependency:

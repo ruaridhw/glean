@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 from langchain_core.utils.function_calling import convert_to_openai_tool
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from glean.receipts.schemas import INGREDIENT_CATEGORY_FOOD_GROUPS
-from glean.shopping.schemas import ShoppingParseResponse, ShoppingProposalItem, ShoppingUnit
+from glean.shopping.schemas import (
+    ShoppingBatchParseResponse,
+    ShoppingParseResponse,
+    ShoppingProposalItem,
+    ShoppingUnit,
+)
 
 
 def _item(**overrides: object) -> dict[str, object]:
@@ -52,3 +59,13 @@ def test_category_and_confidence_constraints_travel_in_the_schema_the_model_rece
     category_options = item_properties["category"]["anyOf"][0]["enum"]
     assert category_options == list(INGREDIENT_CATEGORY_FOOD_GROUPS)
     assert (item_properties["confidence"]["minimum"], item_properties["confidence"]["maximum"]) == (0.0, 1.0)
+
+
+@pytest.mark.parametrize("schema", [ShoppingParseResponse, ShoppingBatchParseResponse])
+def test_the_shopping_parse_is_not_asked_whether_a_size_was_estimated(schema: type[BaseModel]) -> None:
+    assert "size_estimated" not in json.dumps(schema.model_json_schema())
+
+
+def test_a_shopping_item_does_not_carry_the_receipt_size_flag() -> None:
+    item = ShoppingProposalItem.model_validate(_item(size_estimated=True))
+    assert "size_estimated" not in item.model_dump(mode="json")

@@ -20,12 +20,28 @@ if TYPE_CHECKING:
 _GROUP_LIST = ", ".join(group.value for group in GroupId)
 _CATEGORY_LIST = ", ".join(INGREDIENT_CATEGORY_FOOD_GROUPS)
 
+QUANTITY_RULES = """- One line or phrase gives one item, holding the total: "two tins of chopped tomatoes" is
+  one item of 800 g
+- quantity: the total amount bought on the line or in the phrase, in the unit below
+- unit: "g", "ml", or "units"
+  - Household goods, toiletries and cleaning are always "units", whatever size is printed: a 500 ml bottle of washing
+    up liquid is 1 unit.
+  - Any other thing sold by weight or volume is "g" or "ml": return the total in g or ml across all packs. A pack, bag,
+    tin, bottle or loaf is not a unit: a pack of sausages is grams, and so is "1 sausages".
+  - For those, a printed size always wins, converted from kg or litres where needed: "HALLOUMI 225G" bought twice is
+    450 g.
+  - With no size printed or stated, estimate the usual UK supermarket pack for that product and multiply by the
+    number bought, taking the name, brand words and price as clues: "BROWN SUGAR 1.35" is 500 g.
+  - "units" is otherwise only for things bought and used one at a time: eggs (a box of 6 is 6), loose onions, lemons
+    and avocados.
+- size_estimated: true when you estimated the size; false when it was printed or stated, or the item is counted
+- unit_price: price per returned unit, the line's total price divided by quantity, estimated or not (500 g for £3.50
+  is 3.50/500 = 0.007)"""
+
 NORMALISE_SYSTEM_PROMPT = f"""You are a grocery ingredient normaliser.
 Given a list of receipt line items (name, quantity, price), return structured items with:
 - name: canonical lowercase ingredient name (e.g. "chicken breast", "whole milk")
-- quantity: numeric quantity in a sensible base unit (grams for solids, ml for liquids, units for countables)
-- unit: "g", "ml", or "units"
-- unit_price: price per normalised unit (e.g. if 500g costs £3.50, unit_price = 3.50/500 = 0.007)
+{QUANTITY_RULES}
 - ingredient_group: exactly one of: {_GROUP_LIST}. Choose the single best fit; use null only if genuinely none apply
 - category: the older label for the same item, exactly one of: {_CATEGORY_LIST}.
   Null where none fits (household goods, baking, drinks, snacks, nuts and seeds)
@@ -34,9 +50,7 @@ Given a list of receipt line items (name, quantity, price), return structured it
 VISION_SYSTEM_PROMPT = f"""You are a grocery receipt scanner and ingredient normaliser.
 Given an image of a grocery receipt, extract all line items and return structured items with:
 - name: canonical lowercase ingredient name (e.g. "chicken breast", "whole milk")
-- quantity: numeric quantity in a sensible base unit (grams for solids, ml for liquids, units for countables)
-- unit: "g", "ml", or "units"
-- unit_price: price per normalised unit (e.g. if 500g costs £3.50, unit_price = 3.50/500 = 0.007)
+{QUANTITY_RULES}
 - ingredient_group: exactly one of: {_GROUP_LIST}. Choose the single best fit; use null only if genuinely none apply
 - category: the older label for the same item, exactly one of: {_CATEGORY_LIST}.
   Null where none fits (household goods, baking, drinks, snacks, nuts and seeds)
@@ -98,7 +112,14 @@ def _scan_via_textract(image_bytes: bytes, *, llm_router: LLMRouter, aws_region:
     finally:
         s3.delete_object(Bucket=s3_bucket, Key=s3_key)
 
-    response = llm_router.invoke(
+    response = normalise_lines(lines, llm_router=llm_router)
+    logger.info("llm normalised items")
+    return response
+
+
+def normalise_lines(lines: list[dict], *, llm_router: LLMRouter) -> ScanResponse:
+    """Turn OCR line items (name, and quantity_raw and price where read) into parsed ingredients."""
+    return llm_router.invoke(
         Feature.RECEIPT_SCAN,
         ScanResponse,
         system=NORMALISE_SYSTEM_PROMPT,
@@ -107,8 +128,6 @@ def _scan_via_textract(image_bytes: bytes, *, llm_router: LLMRouter, aws_region:
         max_tokens=reply_token_limit(line_count=len(lines)),
         attempts=_NORMALISE_ATTEMPTS,
     )
-    logger.info("llm normalised items")
-    return response
 
 
 @tracer.capture_method
@@ -148,4 +167,5 @@ def describe_purchase(request: DescribeRequest, *, llm_router: LLMRouter) -> Sca
         ScanResponse,
         system=NORMALISE_SYSTEM_PROMPT,
         user=f"Parse this grocery purchase description: {request.text}",
+        temperature=0,
     )
