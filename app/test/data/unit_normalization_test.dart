@@ -353,4 +353,9 @@ void main() {
       expect(canonicalUnitFor('Clove'), 'clove');
     });
   });
+
+  test('a shopping unit spelled another way keeps its unit', () {
+    expect(acceptedShoppingUnit(' Grams'), 'g');
+    expect(acceptedShoppingUnit('litres'), 'l');
+  });
 }

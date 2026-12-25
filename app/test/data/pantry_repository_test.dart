@@ -2,8 +2,10 @@
 // inference and a guaranteed non-null `foodGroup` on every row.
 import 'package:drift/drift.dart' show Value;
 import 'package:glean/data/database.dart';
+import 'package:glean/data/models/pantry_item_view.dart';
 import 'package:glean/data/repositories/ingredients_repository.dart';
 import 'package:glean/data/repositories/pantry_repository.dart';
+import 'package:glean/data/repositories/shopping_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fixture.dart';
@@ -408,6 +410,237 @@ void main() {
         canonicalName: 'chia seeds',
       );
       expect(ingredient.canonicalUnit, 'g');
+    });
+
+    group('how an amount is stored', () {
+      Future<PantryItemView> only() async =>
+          (await repository.getAll(userId)).single;
+
+      Future<void> add(
+        String name,
+        double quantity,
+        String unit, {
+        String? groupId,
+        double? unitPrice,
+      }) => repository.addItem(
+        userId: userId,
+        name: name,
+        quantity: quantity,
+        unit: unit,
+        groupId: groupId,
+        unitPrice: unitPrice,
+      );
+
+      Future<PantryAdditionReceipt> checkout(
+        String name,
+        double quantity,
+        String unit, {
+        double? unitPrice,
+      }) => repository.addItemsWithReceipt(
+        userId: userId,
+        items: [
+          PantryItemInput(
+            name: name,
+            quantity: quantity,
+            unit: unit,
+            groupId: null,
+            unitPrice: unitPrice,
+          ),
+        ],
+      );
+
+      // A row as an older build left it, in a unit this build no longer writes.
+      Future<void> storeRaw(
+        String name,
+        double quantity,
+        String unit, {
+        double? unitPrice,
+      }) async {
+        final ingredient = await IngredientsRepository(
+          db,
+        ).resolveOrCreate(canonicalName: name);
+        await db
+            .into(db.pantryItems)
+            .insert(
+              PantryItemsCompanion.insert(
+                userId: userId,
+                ingredientId: ingredient.id,
+                quantity: quantity,
+                unit: unit,
+                unitPrice: Value(unitPrice),
+                updatedAt: DateTime(2026, 1, 1).toIso8601String(),
+              ),
+            );
+      }
+
+      Future<void> edit({double? quantity, String? unit}) async =>
+          repository.updateItem(
+            id: (await only()).id,
+            userId: userId,
+            quantity: quantity,
+            unit: unit,
+          );
+
+      Future<void> expectRow(
+        double quantity,
+        String unit, {
+        double? price,
+      }) async {
+        final item = await only();
+        expect(item.unit, unit);
+        expect(item.quantity, closeTo(quantity, 1e-6));
+        if (price == null) {
+          expect(item.unitPrice, isNull);
+        } else {
+          expect(item.unitPrice, closeTo(price, 1e-9));
+        }
+      }
+
+      test('a price is per stored unit', () async {
+        await add('mince', 1, 'kg', unitPrice: 5);
+        await expectRow(1000, 'g', price: 0.005);
+      });
+
+      test('an edit stores the canonical unit, price included', () async {
+        await add('mince', 500, 'g', unitPrice: 0.01);
+        await edit(quantity: 1, unit: 'KG');
+        await expectRow(1000, 'g', price: 0.01);
+      });
+
+      test('an edit to an unrelated unit drops the price', () async {
+        await add('mince', 500, 'g', unitPrice: 0.01);
+        await edit(quantity: 2, unit: 'packs');
+        await expectRow(2, 'pack');
+      });
+
+      test('the group\'s stock unit is used when nothing is held', () async {
+        await add('rice', 1, 'cup', groupId: 'pasta_and_rice');
+        await expectRow(236.59 * 0.888, 'g');
+      });
+
+      test('the household\'s stock unit for a catalogue item wins', () async {
+        await db
+            .into(db.catalogueItems)
+            .insert(
+              CatalogueItemsCompanion.insert(
+                id: 'milk',
+                name: 'milk',
+                groupId: 'drinks',
+                form: 'fresh',
+                source: 'seed',
+              ),
+            );
+        await db
+            .into(db.catalogueAliases)
+            .insert(
+              CatalogueAliasesCompanion.insert(
+                key: 'milk',
+                name: 'milk',
+                itemId: 'milk',
+              ),
+            );
+        await db
+            .into(db.ingredientOverrides)
+            .insert(
+              IngredientOverridesCompanion.insert(
+                itemId: 'milk',
+                stockUnit: const Value('g'),
+              ),
+            );
+        await add('milk', 100, 'ml');
+        await expectRow(103, 'g');
+      });
+
+      test('a unit on the shopping list does not decide how stock is '
+          'counted', () async {
+        await ShoppingRepository(db, IngredientsRepository(db)).addManualItem(
+          userId: userId,
+          name: 'rice',
+          quantity: 1,
+          unit: 'pack',
+        );
+        await add('rice', 1, 'kg');
+        await expectRow(1000, 'g');
+      });
+
+      test('a row with no stock left takes the new unit', () async {
+        await storeRaw('brown sugar', 0, 'units', unitPrice: 2);
+        await add('brown sugar', 500, 'g');
+        await expectRow(500, 'g');
+      });
+
+      for (final (stored, held) in [
+        ('kg', 1000.0),
+        ('KG', 1000.0),
+        ('grams', 1.0),
+      ]) {
+        test('a top-up merges into an older "$stored" row', () async {
+          await storeRaw('mince', 1, stored, unitPrice: 2);
+          await add('mince', 500, 'g');
+          await expectRow(held + 500, 'g', price: 2 / held);
+        });
+      }
+
+      test('a top-up merges into an older "unit" row', () async {
+        await storeRaw('lemon', 1, 'unit');
+        await add('lemon', 2, 'pcs');
+        await expectRow(3, 'units');
+      });
+
+      test('restoring an older row stores it canonically', () async {
+        await storeRaw('mince', 1, 'kg', unitPrice: 5);
+        final item = await only();
+        await repository.deleteItem(id: item.id, userId: userId);
+        await repository.restoreDeletedItem(userId: userId, item: item);
+        await expectRow(1000, 'g', price: 0.005);
+      });
+
+      test('restoring onto an emptied row keeps the restored unit', () async {
+        await add('brown sugar', 500, 'g');
+        final item = await only();
+        await repository.deleteItem(id: item.id, userId: userId);
+        await storeRaw('brown sugar', 0, 'units');
+        await repository.restoreDeletedItem(userId: userId, item: item);
+        await expectRow(500, 'g');
+      });
+
+      test('undo takes back the amount in the row\'s current unit', () async {
+        await add('plain flour', 100, 'g');
+        final receipt = await checkout('plain flour', 593, 'g');
+        await edit(quantity: 2000, unit: 'ml');
+        await repository.undoAdditions(userId: userId, receipt: receipt);
+        await expectRow(1000, 'ml');
+      });
+
+      test('undo leaves a row it cannot convert into', () async {
+        await add('mince', 500, 'g');
+        final receipt = await checkout('mince', 500, 'g');
+        await edit(quantity: 2, unit: 'pack');
+        await repository.undoAdditions(userId: userId, receipt: receipt);
+        await expectRow(2, 'pack');
+      });
+
+      test('undo never goes below zero', () async {
+        await add('mince', 500, 'g');
+        final receipt = await checkout('mince', 500, 'g');
+        await edit(quantity: 200);
+        await repository.undoAdditions(userId: userId, receipt: receipt);
+        await expectRow(0, 'g');
+      });
+
+      test('undo keeps what was added to a row the checkout created', () async {
+        final receipt = await checkout('mince', 500, 'g');
+        await add('mince', 200, 'g');
+        await repository.undoAdditions(userId: userId, receipt: receipt);
+        await expectRow(200, 'g');
+      });
+
+      test('undo returns an emptied row to how it was', () async {
+        await storeRaw('brown sugar', 0, 'units', unitPrice: 2);
+        final receipt = await checkout('brown sugar', 500, 'g');
+        await repository.undoAdditions(userId: userId, receipt: receipt);
+        await expectRow(0, 'units', price: 2);
+      });
     });
 
     test('updateItem changes only the fields provided', () async {
