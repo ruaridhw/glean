@@ -249,7 +249,7 @@ def test_the_unit_of_the_weights_and_the_unit_a_name_stands_for_are_sent(
     )
     app.dependency_overrides[get_catalogue_store] = lambda: InMemoryCatalogueStore([garlic, onion])
 
-    body = client.get("/catalogue", headers=auth_headers).json()
+    body = client.get("/catalogue", params={"alias_units": True}, headers=auth_headers).json()
 
     assert {item["id"]: item["amount_unit"] for item in body["items"]} == {"garlic": "g", "onion": "g"}
     assert {alias["key"]: alias["unit"] for alias in body["aliases"]} == {
@@ -258,3 +258,7 @@ def test_the_unit_of_the_weights_and_the_unit_a_name_stands_for_are_sent(
         "garlic clove": "clove",
         "onion": None,
     }
+
+    # A build that can't read the unit would take 2 garlic cloves for 2 bulbs, so it isn't sent the name at all.
+    plain = client.get("/catalogue", headers=auth_headers).json()["aliases"]
+    assert {alias["key"] for alias in plain} == {"garlic", "garlic bulb", "onion"}

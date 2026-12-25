@@ -120,8 +120,12 @@ surviving item, then takes each field from the override (the surviving id's, the
 else the group default (section: override, else synced section, else Other). Anything reading those fields goes
 through it.
 
-An item may say what one piece of it weighs (`stock_amount_per_unit`, onion `{"units": 150}`, measured in the
-catalogue's own stock unit). `normalizeUnit` converts between counts and weights only when it is handed that
+An item may say what one piece of it weighs (`stock_amount_per_unit`, onion `{"units": 150}`, measured in its
+`amount_unit`, else the catalogue's own stock unit). Whole fruit and veg are stocked in `count` with weights in
+grams: stock of them given by weight is held as a count, and `IngredientMerge` (run after each sync's linking)
+converts older weighed rows and joins their names into one ingredient. An alias may carry the `unit` one of it
+stands for (`garlic clove` is a clove of garlic); `IngredientsRepository.meaning` is the one place that reads it,
+and everything that turns a name and an amount into an ingredient asks it first. `normalizeUnit` converts between counts and weights only when it is handed that
 `EffectiveIngredient`; `CatalogueRepository.effectiveFor(ingredient)` gets it. A new Pantry row bought as a count
 stays a count, because "1" of a purchase may be a whole pack.
 

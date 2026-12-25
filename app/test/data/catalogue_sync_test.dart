@@ -121,6 +121,7 @@ void main() {
 
     expect(requests.single.path, '/catalogue');
     expect(requests.single.queryParameters['since'], '0');
+    expect(requests.single.queryParameters['alias_units'], 'true');
     final items = await db.select(db.catalogueItems).get();
     expect(
       items.map((i) => i.id),

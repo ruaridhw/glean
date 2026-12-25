@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glean/api/api.dart';
 import 'package:glean/data/database.dart';
+import 'package:glean/data/models/unit_sizes.dart';
 import 'package:glean/data/repositories/catalogue_repository.dart';
 import 'package:glean/data/repositories/ingredients_repository.dart';
 import 'package:glean/data/repositories/pantry_repository.dart';
@@ -351,6 +352,28 @@ void main() {
         (await pantry.getAll(_userId)).single.quantity,
         closeTo(1.4, 1e-9),
       );
+    });
+
+    test('keeps two ingredients whose stock cannot be added up, and joins them '
+        'once it can', () async {
+      await sync(_oldCatalogue());
+      await buy('onion', 2, 'units');
+      await buy('white onion', 1, 'pack');
+      await sync(_newCatalogue());
+      expect(
+        await held(),
+        unorderedEquals(['onion 2 units', 'white onion 1 pack']),
+      );
+
+      final white = await (db.select(
+        db.ingredients,
+      )..where((t) => t.canonicalName.equals('white onion'))).getSingle();
+      await CatalogueRepository(db).saveHouseholdSizes(
+        white,
+        const HouseholdSizes(sizes: {'pack': (amount: 3, unit: 'units')}),
+      );
+      await sync(_newCatalogue());
+      expect(await held(), ['onion 5 units']);
     });
 
     test('renames a lone clove name to its item', () async {
