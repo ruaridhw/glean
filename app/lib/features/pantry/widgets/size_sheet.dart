@@ -188,7 +188,7 @@ class _SizeSheetState extends State<SizeSheet> {
               children: <Widget>[
                 if (piece != null) ...<Widget>[
                   chip(
-                    '1 ${_singular(question.name)}, ${formatAmount(piece, unit)}',
+                    '1 ${_singular(question.name)}, ${formatAmount(piece, question.pieceUnit ?? unit)}',
                     selected: entry.onePiece,
                     onTap: () {
                       entry.onePiece = true;

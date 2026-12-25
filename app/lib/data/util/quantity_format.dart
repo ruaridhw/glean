@@ -55,20 +55,28 @@ String formatAmount(double quantity, String unit) {
   if (unit.isEmpty) return number;
   final (String, String)? word = _words[_spellingOf(unit)];
   if (word == null) return '$number $unit';
-  final int hundredths = _hundredths(quantity);
+  final int hundredths = _hundredths(_shown(quantity, unit));
   return '$number ${hundredths > 0 && hundredths <= 100 ? word.$1 : word.$2}';
 }
 
 // [quantity] at the precision shown.
 int _hundredths(double quantity) => (quantity * 100).round();
 
+// A count of pieces is shown to the nearest quarter, and as a quarter while any is left.
+double _shown(double quantity, String unit) {
+  if (!const {'units', 'clove'}.contains(_spellingOf(unit))) return quantity;
+  if (readsAsZero(quantity)) return quantity;
+  final double quarters = (quantity * 4).roundToDouble();
+  return (quarters == 0 ? 1 : quarters) / 4;
+}
+
 /// Whether [formatQuantity] writes [quantity] as 0.
 bool readsAsZero(double quantity) => _hundredths(quantity) == 0;
 
 /// [quantity] as text, without [unit]: at most 2 decimals, and a quarter, half or three quarters written as ¼ ½ ¾
-/// for spoons, cups and counts.
+/// for spoons, cups and counts. A count of units or cloves reads to the nearest quarter.
 String formatQuantity(double quantity, String unit) {
-  final int hundredths = _hundredths(quantity);
+  final int hundredths = _hundredths(_shown(quantity, unit));
   final int whole = hundredths ~/ 100;
   final int rest = hundredths.remainder(100);
   if (rest == 0) return '$whole';

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../api/models/catalogue.dart';
 import '../database.dart';
+import '../ingredient_merge.dart';
 import '../models/effective_ingredient.dart';
 import '../models/unit_sizes.dart';
 
@@ -69,8 +70,8 @@ class CatalogueRepository {
             in (jsonDecode(item.stockAmountPerUnit ?? '{}') as Map).entries)
           key as String: (value as num).toDouble(),
       },
-      // Weights are measured against the catalogue's own stock unit, which a household override does not change.
-      amountUnit: item.overrideStockUnit ?? group.stockUnit,
+      // Weights with no unit of their own are in the catalogue's stock unit; a household override changes neither.
+      amountUnit: item.amountUnit ?? item.overrideStockUnit ?? group.stockUnit,
     );
   }
 
@@ -201,9 +202,10 @@ class CatalogueRepository {
   }
 
   /// Upserts everything in [changes] by stable id, links the ingredients it names (see
-  /// `GleanDatabase.linkIngredientsToCatalogue`) and records its version, all or nothing: a failure part-way
-  /// leaves the previous version in place so the same changes are fetched again. [fullSync] marks [changes] as
-  /// the answer to a `since=0` request, which restarts the clock on the next full sync.
+  /// `GleanDatabase.linkIngredientsToCatalogue`), joins those it shows to be one (see [IngredientMerge]) and records
+  /// its version, all or nothing: a failure part-way leaves the previous version in place so the same changes are
+  /// fetched again. [fullSync] marks [changes] as the answer to a `since=0` request, which restarts the clock on the
+  /// next full sync.
   Future<void> applyChanges(
     CatalogueSyncResponse changes, {
     required DateTime now,
@@ -248,6 +250,7 @@ class CatalogueRepository {
               ),
               section: Value(i.section),
               stockAmountPerUnit: Value(jsonEncode(i.stockAmountPerUnit)),
+              amountUnit: Value(i.amountUnit),
             ),
         ]);
         b.insertAllOnConflictUpdate(_db.catalogueItemRedirects, [
@@ -264,6 +267,7 @@ class CatalogueRepository {
               key: a.key,
               name: a.name,
               itemId: a.itemId,
+              unit: Value(a.unit),
             ),
         ]);
         b.insert(
@@ -279,6 +283,7 @@ class CatalogueRepository {
       });
       // Names the catalogue now knows join the ingredients the household already has, in the same all-or-nothing step.
       await _db.linkIngredientsToCatalogue();
+      await IngredientMerge(_db).run();
     });
   }
 }

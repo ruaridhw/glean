@@ -9,7 +9,7 @@ from glean.recipes.ingredient_parser import parse_ingredient_text
     ("raw", "expected_name", "expected_quantity", "expected_unit", "expected_preparation"),
     [
         ("240 grams British Beef Mince", "British Beef Mince", 240, "g", None),
-        ("2 unit(s) Garlic Clove", "Garlic Clove", 2, "pcs", None),
+        ("2 unit(s) Garlic Clove", "Garlic", 2, "clove", None),
         ("1 sachet(s) Central American Style Spice Mix", "Central American Style Spice Mix", 1, "units", "1 sachet"),
         ("3tbsp Al'Fez Harissa Paste", "Al'Fez Harissa Paste", 3, "tbsp", None),
         ("8 Boneless Skinless Chicken Thigh", "Boneless Skinless Chicken Thigh", 8, "pcs", None),
@@ -18,7 +18,7 @@ from glean.recipes.ingredient_parser import parse_ingredient_text
         ("1x 1.4kg Whole Chicken", "Whole Chicken", 1400, "g", None),
         ("Bacon lardons (100g)", "Bacon lardons", 100, "g", None),
         ("Ground cumin (1tsp) x2", "Ground cumin", 2, "tsp", None),
-        ("Garlic clove x3", "Garlic clove", 3, "pcs", None),
+        ("Garlic clove x3", "Garlic", 3, "clove", None),
         ("1/2 tsp dried chilli flakes", "Dried chilli flakes", 0.5, "tsp", None),
         ("2 pouches Microwave Rice", "Microwave Rice", 2, "units", "2 pouches"),
         ("1x 250g Pouch Cooked Lentils", "Cooked Lentils", 250, "g", "1 pouch"),
@@ -294,3 +294,30 @@ def test_parse_ingredient_text_treats_a_trailing_size_as_the_total_and_a_package
     assert parsed.quantity == pytest.approx(expected_quantity)
     assert parsed.unit == expected_unit
     assert parsed.preparation == expected_preparation
+
+
+@pytest.mark.parametrize(
+    ("raw", "name", "quantity", "unit", "preparation"),
+    [
+        ("2 garlic cloves", "Garlic", 2, "clove", None),
+        ("1 garlic clove", "Garlic", 1, "clove", None),
+        ("Garlic clove", "Garlic", 1, "clove", None),
+        ("2 garlic cloves, crushed", "Garlic", 2, "clove", "crushed"),
+        ("2 garlic cloves peeled and minced", "Garlic", 2, "clove", "peeled and minced"),
+        ("10g garlic cloves", "Garlic", 10, "g", None),
+        ("2 cloves garlic", "Garlic", 2, "clove", None),
+        ("2 white onions, sliced", "White onions, sliced", 2, "pcs", None),
+    ],
+)
+def test_a_name_for_part_of_an_item_is_read_as_the_item_counted_in_that_part(
+    raw: str, name: str, quantity: float, unit: str, preparation: str | None
+) -> None:
+    parsed = parse_ingredient_text(raw)
+
+    assert parsed is not None
+    assert (parsed.canonical_name, parsed.quantity, parsed.unit, parsed.preparation) == (
+        name,
+        quantity,
+        unit,
+        preparation,
+    )

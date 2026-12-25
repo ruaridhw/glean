@@ -59,7 +59,11 @@ class _QuantityEditSheetState extends ConsumerState<QuantityEditSheet> {
 
   Future<void> _save() async {
     setState(() => _submitted = true);
-    final double? quantity = parsePositiveQuantity(_quantityController.text);
+    // The field shows a rounded figure; left alone, the exact one is kept.
+    final double? quantity =
+        _quantityController.text == formatQuantitySeed(widget.item.quantity)
+        ? widget.item.quantity
+        : parsePositiveQuantity(_quantityController.text);
     final String unit = _unitController.text.trim();
     if (quantity == null || unit.isEmpty) return;
 

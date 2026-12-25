@@ -68,6 +68,7 @@ class CatalogueItemDto {
     this.section,
     this.formerIds = const <String>[],
     this.stockAmountPerUnit = const <String, double>{},
+    this.amountUnit,
   });
 
   factory CatalogueItemDto.fromJson(Map<String, dynamic> json) =>
@@ -91,10 +92,13 @@ class CatalogueItemDto {
   @JsonKey(defaultValue: <String>[])
   final List<String> formerIds;
 
-  /// What one of each count unit (`units`, `clove`) comes to in the item's stock unit; empty where unknown, or
-  /// from a backend that does not send it yet.
+  /// What one of each count unit (`units`, `clove`) comes to in [amountUnit]; empty where unknown, or from a
+  /// backend that does not send it yet.
   @JsonKey(defaultValue: <String, double>{})
   final Map<String, double> stockAmountPerUnit;
+
+  /// `g` or `ml`. Null from a backend that does not send it, whose weights are in the item's stock unit.
+  final String? amountUnit;
 }
 
 /// A name, canonical or alias, that resolves to a catalogue item. [key] is what lookups match on.
@@ -104,6 +108,7 @@ class CatalogueAliasDto {
     required this.key,
     required this.name,
     required this.itemId,
+    this.unit,
   });
 
   factory CatalogueAliasDto.fromJson(Map<String, dynamic> json) =>
@@ -112,6 +117,9 @@ class CatalogueAliasDto {
   final String key;
   final String name;
   final String itemId;
+
+  /// The unit one of this name stands for, or null for another name of the whole item.
+  final String? unit;
 }
 
 /// Response body for `GET /catalogue?since=<version>`.

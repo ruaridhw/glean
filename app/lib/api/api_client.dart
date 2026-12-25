@@ -245,7 +245,8 @@ class GleanApiClient {
 
   /// The catalogue changes since [since], the version the device last synced to; zero is the whole catalogue.
   Future<CatalogueSyncResponse> getCatalogue({int since = 0}) {
-    final uri = _uri('/catalogue', {'since': '$since'});
+    // Names that stand for part of an item are only sent to a build that says it reads their unit.
+    final uri = _uri('/catalogue', {'since': '$since', 'alias_units': 'true'});
     return _send(
       uri,
       () async => httpClient.get(uri, headers: await _authHeaders()),

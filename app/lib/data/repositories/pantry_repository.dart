@@ -46,6 +46,7 @@ class SizeQuestion {
     required this.answerUnit,
     this.known = const <double>[],
     this.piece,
+    this.pieceUnit,
     this.heldUnit,
   });
 
@@ -64,6 +65,9 @@ class SizeQuestion {
   /// Set when a receipt's count may be pieces or a pack: what one piece weighs. The answer is then either "one
   /// piece", or the size of a pack.
   final double? piece;
+
+  /// The unit [piece] is weighed in.
+  final String? pieceUnit;
 
   /// Set when the Pantry holds this ingredient in a unit the new amount cannot meet.
   final String? heldUnit;
@@ -287,13 +291,14 @@ class PantryRepository {
   }) => _db.transaction(() async {
     await _remember(sizes);
     final effectiveNow = now ?? DateTime.now();
+    final said = await _ingredients.meaning(name, unit);
     final ingredient = await _ingredients.resolveOrCreate(
-      canonicalName: name,
+      canonicalName: said.name,
       groupId: groupId,
     );
     final String counted = fromReceipt
-        ? await _receiptUnit(ingredient, unit)
-        : unit;
+        ? await _receiptUnit(ingredient, said.unit)
+        : said.unit;
     // An ingredient with no shelf life to infer (unclassified, or one that never expires) gets no expiry.
     final int? shelfLifeDays = await _shelfLifeDays(
       ingredient,
@@ -459,7 +464,16 @@ class PantryRepository {
     final questions = <SizeQuestion>[];
     // What earlier rows of this batch will have left known, and in what unit each ingredient will be held.
     final drafts = <String, _Draft>{};
-    for (final item in items) {
+    for (final given in items) {
+      final said = await _ingredients.meaning(given.name, given.unit);
+      final item = PantryItemInput(
+        name: said.name,
+        quantity: given.quantity,
+        unit: said.unit,
+        groupId: given.groupId,
+        unitPrice: given.unitPrice,
+        fromReceipt: given.fromReceipt,
+      );
       final ingredient = await _ingredients.preview(
         canonicalName: item.name,
         groupId: item.groupId,
@@ -540,6 +554,7 @@ class PantryRepository {
       String asked,
       String answerUnit, {
       double? piece,
+      String? pieceUnit,
       String? heldUnit,
     }) {
       questions.add(
@@ -549,6 +564,7 @@ class PantryRepository {
           unit: asked,
           answerUnit: answerUnit,
           piece: piece,
+          pieceUnit: pieceUnit,
           heldUnit: heldUnit,
           known: {
             // Only what a container comes to: one piece's weight is not the size of a pack of them.
@@ -573,11 +589,11 @@ class PantryRepository {
     if (item.fromReceipt &&
         unit == 'units' &&
         draft.receiptUnit == null &&
-        stockUnit == 'g' &&
+        (stockUnit == 'g' || stockUnit == 'units') &&
         size != null &&
         size.unit == 'g' &&
         size.amount <= _smallPieceGrams) {
-      question(unit, stockUnit, piece: size.amount);
+      question(unit, stockUnit, piece: size.amount, pieceUnit: size.unit);
       draft.receiptUnit = 'units';
     } else if (isMeasure(stockUnit) &&
         !isMeasure(unit) &&
@@ -708,9 +724,11 @@ class PantryRepository {
     final target = stockUnit == null ? null : canonicalUnitFor(stockUnit);
     if (held != null && held.quantity > 0) {
       var into = canonicalUnitFor(held.unit);
+      // A held pack of a known size is counted in the stock unit, and so is weighed stock of something counted
+      // whole.
       if (target != null &&
           !isPiece(into) &&
-          !isMeasure(into) &&
+          (!isMeasure(into) || target == 'units') &&
           await _convert(_amountOf(held), target, ingredient, sizes: sizes) !=
               null) {
         into = target;
@@ -725,10 +743,12 @@ class PantryRepository {
         incomingUnit: given.unit,
       );
     }
-    // An edit keeps the unit it was typed in unless that is a pack.
+    // An edit keeps the unit it was typed in unless that is a pack, or a weight of something counted whole.
     final bool toStockUnit =
         isPurchase ||
-        (isEdit && !isPiece(given.unit) && !isMeasure(given.unit));
+        (isEdit &&
+            !isPiece(given.unit) &&
+            (!isMeasure(given.unit) || target == 'units'));
     final inStockUnit = !toStockUnit || target == null
         ? null
         : await _convert(
@@ -914,6 +934,21 @@ class PantryRepository {
     });
   }
 
+  /// [row], rewritten as a count when it holds by weight something counted whole; otherwise [row] unchanged.
+  Future<PantryItem> countPieces(PantryItem row, Ingredient ingredient) async {
+    final item = await _catalogue.effectiveFor(ingredient);
+    if (item == null || !item.countsPieces || !isMeasure(row.unit)) return row;
+    final count = await _convert(_amountOf(row), 'units', ingredient);
+    if (count == null) return row;
+    final counted = row.copyWith(
+      quantity: count.quantity,
+      unit: count.unit,
+      unitPrice: Value(count.unitPrice),
+    );
+    await _db.update(_db.pantryItems).replace(counted);
+    return counted;
+  }
+
   /// Takes [amount] of [unit] from the pantry row for [ingredientId] as part of marking a meal "Cooked",
   /// converted into the row's unit, never more than the row holds. A row with nothing left is deleted. An amount
   /// that is not positive, has no unit or cannot be converted takes nothing. Neither does one that
@@ -926,10 +961,11 @@ class PantryRepository {
     required String unit,
     required DateTime now,
   }) async {
-    final row = await _rowFor(userId, ingredientId);
-    if (row == null) return null;
+    final found = await _rowFor(userId, ingredientId);
+    if (found == null) return null;
 
     final ingredient = await _ingredientById(ingredientId);
+    final row = await countPieces(found, ingredient);
     final bool measured =
         amount > 0 &&
         unit.trim().isNotEmpty &&

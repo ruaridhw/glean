@@ -1,30 +1,48 @@
 {
- "version": 2,
+ "version": 3,
  "items": [
   {
    "name": "onion",
    "aliases": [
     "brown onion",
     "yellow onion",
-    "cooking onion"
+    "cooking onion",
+    "white onion",
+    "small onion"
    ],
    "group": "onions_and_garlic",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 150
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "garlic",
    "aliases": [
-    "garlic bulb"
+    "garlic bulb",
+    "garlic clove",
+    "garlic cloves",
+    "garlic cloves peeled and minced"
    ],
    "group": "onions_and_garlic",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 50,
     "clove": 5
-   }
+   },
+   "alias_units": {
+    "garlic clove": "clove",
+    "garlic cloves": "clove",
+    "garlic cloves peeled and minced": "clove"
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "eggs",
@@ -181,13 +199,22 @@
    "name": "cabbage",
    "aliases": [
     "white cabbage",
-    "pointed cabbage"
+    "pointed cabbage",
+    "green cabbage",
+    "hispi cabbage",
+    "sweetheart cabbage",
+    "small pointed cabbage",
+    "large pointed cabbage"
    ],
    "group": "cabbage_and_broccoli",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 900
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "bok choy",
@@ -223,7 +250,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 350
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "cauliflower",
@@ -234,7 +265,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 700
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "savoy cabbage",
@@ -245,7 +280,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 800
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "red cabbage",
@@ -256,7 +295,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 1000
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "tenderstem broccoli",
@@ -301,7 +344,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 150
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "spring onion",
@@ -319,13 +366,20 @@
   {
    "name": "shallot",
    "aliases": [
-    "banana shallot"
+    "banana shallot",
+    "shallots",
+    "baby shallot",
+    "echalion shallot"
    ],
    "group": "onions_and_garlic",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 30
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "frozen diced onion",
@@ -389,13 +443,18 @@
   {
    "name": "sweet potato",
    "aliases": [
-    "orange potato"
+    "orange potato",
+    "sweet potatoes"
    ],
    "group": "root_veg",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 250
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "carrot",
@@ -439,7 +498,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 600
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "ginger",
@@ -529,24 +592,35 @@
    "name": "aubergine",
    "aliases": [
     "eggplant",
-    "brinjal"
+    "brinjal",
+    "graffiti aubergine"
    ],
    "group": "tomatoes_peppers_and_aubergines",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 300
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "red pepper",
    "aliases": [
-    "red bell pepper"
+    "red bell pepper",
+    "small red pepper",
+    "red pointed sweet pepper"
    ],
    "group": "tomatoes_peppers_and_aubergines",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 160
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "green pepper",
@@ -557,7 +631,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 160
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "yellow pepper",
@@ -568,7 +646,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 160
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "tinned chopped tomatoes",
@@ -688,7 +770,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 160
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "baby aubergine",
@@ -961,11 +1047,13 @@
    "group": "fruit",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 14
+    "unopened_shelf_life_days": 14,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 120
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "lime",
@@ -975,26 +1063,31 @@
    "group": "fruit",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 14
+    "unopened_shelf_life_days": 14,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 70
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "orange",
    "aliases": [
     "eating orange",
-    "navel orange"
+    "navel orange",
+    "blood orange"
    ],
    "group": "fruit",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 14
+    "unopened_shelf_life_days": 14,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 180
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "grapefruit",
@@ -1005,11 +1098,13 @@
    "group": "fruit",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 14
+    "unopened_shelf_life_days": 14,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 300
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "dried candied mixed peel",
@@ -1041,7 +1136,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 400
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "pineapple",
@@ -1052,7 +1151,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 1000
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "papaya",
@@ -1063,7 +1166,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 500
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "kiwi",
@@ -1076,7 +1183,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 75
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "passion fruit",
@@ -1087,7 +1198,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 35
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "tinned pineapple chunks",
@@ -1162,11 +1277,13 @@
    "group": "fruit",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 5
+    "unopened_shelf_life_days": 5,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 150
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "nectarine",
@@ -1176,11 +1293,13 @@
    "group": "fruit",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 5
+    "unopened_shelf_life_days": 5,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 140
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "plum",
@@ -1190,11 +1309,13 @@
    "group": "fruit",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 5
+    "unopened_shelf_life_days": 5,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 70
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "apricot",
@@ -4613,13 +4734,19 @@
   {
    "name": "courgette",
    "aliases": [
-    "zucchini"
+    "zucchini",
+    "large courgette",
+    "yellow courgette"
    ],
    "group": "tomatoes_peppers_and_aubergines",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 200
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "cucumber",
@@ -4652,11 +4779,13 @@
    "group": "onions_and_garlic",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 14
+    "unopened_shelf_life_days": 14,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 150
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "mushrooms",
@@ -4675,26 +4804,37 @@
   },
   {
    "name": "butternut squash",
-   "aliases": [],
+   "aliases": [
+    "small butternut squash"
+   ],
    "group": "root_veg",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 1000
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "sweetcorn",
    "aliases": [
-    "corn on the cob"
+    "corn on the cob",
+    "sweetcorn cob",
+    "sweetcorn cobs",
+    "corn cob"
    ],
    "group": "root_veg",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 4
+    "unopened_shelf_life_days": 4,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 200
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "tinned sweetcorn",
@@ -4739,7 +4879,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 170
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "banana",
@@ -4750,22 +4894,33 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 120
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "apple",
    "aliases": [
     "apples",
-    "eating apple"
+    "eating apple",
+    "green apple",
+    "granny smith apple",
+    "granny smith apples",
+    "bramley apple",
+    "cox apple"
    ],
    "group": "fruit",
    "form": "fresh",
    "overrides": {
-    "unopened_shelf_life_days": 30
+    "unopened_shelf_life_days": 30,
+    "stock_unit": "count"
    },
    "stock_amount_per_unit": {
     "units": 150
-   }
+   },
+   "amount_unit": "g"
   },
   {
    "name": "pear",
@@ -4776,7 +4931,11 @@
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 160
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "grapes",
@@ -5133,22 +5292,33 @@
    "name": "melon",
    "aliases": [
     "cantaloupe melon",
-    "honeydew melon"
+    "honeydew melon",
+    "charentais melon"
    ],
    "group": "fruit",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 1000
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   },
   {
    "name": "watermelon",
-   "aliases": [],
+   "aliases": [
+    "small watermelon"
+   ],
    "group": "fruit",
    "form": "fresh",
    "stock_amount_per_unit": {
     "units": 3000
-   }
+   },
+   "overrides": {
+    "stock_unit": "count"
+   },
+   "amount_unit": "g"
   }
  ]
 }

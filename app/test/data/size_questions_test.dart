@@ -277,7 +277,7 @@ void main() {
 
     test('two names for one catalogue item are one ingredient', () async {
       await db.customStatement(
-        "INSERT INTO catalogue_aliases VALUES ('free range egg', "
+        "INSERT INTO catalogue_aliases (key, name, item_id) VALUES ('free range egg', "
         "'free range egg', 'egg')",
       );
       final items = [

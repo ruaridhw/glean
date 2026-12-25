@@ -222,3 +222,43 @@ def test_an_item_is_sent_with_what_one_piece_of_it_weighs(client: TestClient, au
     }
 
     assert sent == {"onion": {"units": 150}, "peas": {}}
+
+
+def test_the_unit_of_the_weights_and_the_unit_a_name_stands_for_are_sent(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    garlic = CatalogueItem(
+        id="garlic",
+        name="garlic",
+        aliases=("garlic clove", "garlic bulb"),
+        alias_units={"garlic clove": "clove"},
+        group=GroupId.ONIONS_AND_GARLIC,
+        form=Form.FRESH,
+        source=Source.SEED,
+        overrides={"stock_unit": "count"},
+        stock_amount_per_unit={"units": 50, "clove": 5},
+        amount_unit="g",
+    )
+    onion = CatalogueItem(
+        id="onion",
+        name="onion",
+        group=GroupId.ONIONS_AND_GARLIC,
+        form=Form.FRESH,
+        source=Source.SEED,
+        stock_amount_per_unit={"units": 150},
+    )
+    app.dependency_overrides[get_catalogue_store] = lambda: InMemoryCatalogueStore([garlic, onion])
+
+    body = client.get("/catalogue", params={"alias_units": True}, headers=auth_headers).json()
+
+    assert {item["id"]: item["amount_unit"] for item in body["items"]} == {"garlic": "g", "onion": "g"}
+    assert {alias["key"]: alias["unit"] for alias in body["aliases"]} == {
+        "garlic": None,
+        "garlic bulb": None,
+        "garlic clove": "clove",
+        "onion": None,
+    }
+
+    # A build that can't read the unit would take 2 garlic cloves for 2 bulbs, so it isn't sent the name at all.
+    plain = client.get("/catalogue", headers=auth_headers).json()["aliases"]
+    assert {alias["key"] for alias in plain} == {"garlic", "garlic bulb", "onion"}

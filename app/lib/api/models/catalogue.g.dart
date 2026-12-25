@@ -104,6 +104,7 @@ CatalogueItemDto _$CatalogueItemDtoFromJson(Map<String, dynamic> json) =>
                 ) ??
                 {},
           ),
+          amountUnit: $checkedConvert('amount_unit', (v) => v as String?),
         );
         return val;
       },
@@ -111,6 +112,7 @@ CatalogueItemDto _$CatalogueItemDtoFromJson(Map<String, dynamic> json) =>
         'densityGPerMl': 'density_g_per_ml',
         'formerIds': 'former_ids',
         'stockAmountPerUnit': 'stock_amount_per_unit',
+        'amountUnit': 'amount_unit',
       },
     );
 
@@ -120,6 +122,7 @@ CatalogueAliasDto _$CatalogueAliasDtoFromJson(Map<String, dynamic> json) =>
         key: $checkedConvert('key', (v) => v as String),
         name: $checkedConvert('name', (v) => v as String),
         itemId: $checkedConvert('item_id', (v) => v as String),
+        unit: $checkedConvert('unit', (v) => v as String?),
       );
       return val;
     }, fieldKeyMap: const {'itemId': 'item_id'});

@@ -39,7 +39,7 @@ def by_name(name: str) -> CatalogueItem:
 
 
 def test_the_seed_is_versioned_and_every_item_is_a_seed_item() -> None:
-    assert seed().version == 2
+    assert seed().version == 3
     assert {item.source for item in seed().items} == {Source.SEED}
 
 
@@ -404,3 +404,50 @@ def test_a_tin_is_its_labelled_weight_because_that_is_what_recipes_quote() -> No
     chickpeas = next(item for item in seed().items if item.name == "tinned chickpeas")
 
     assert (parsed.quantity, parsed.unit) == (chickpeas.stock_amount_per_unit[CountUnit.UNITS], "g")
+
+
+COUNTED_PRODUCE = [
+    "onion", "red onion", "shallot", "leek", "garlic", "red pepper", "green pepper", "yellow pepper",
+    "orange pepper", "aubergine", "courgette", "avocado", "lemon", "lime", "orange", "grapefruit", "apple", "pear",
+    "peach", "nectarine", "plum", "banana", "mango", "kiwi", "pineapple", "melon", "watermelon", "papaya",
+    "passion fruit", "cabbage", "savoy cabbage", "red cabbage", "broccoli", "cauliflower", "swede",
+    "butternut squash", "sweetcorn", "sweet potato",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("name", COUNTED_PRODUCE)
+def test_whole_fruit_and_veg_are_counted_and_still_weighed(name: str) -> None:
+    item = by_name(name)
+
+    assert (item.stock_unit, item.weights_unit) == (StockUnit.COUNT, StockUnit.GRAMS)
+    assert item.stock_amount_per_unit[CountUnit.UNITS] > 0
+
+
+@pytest.mark.parametrize("name", ["potato", "carrot", "parsnip", "mushrooms", "tomato", "beetroot"])
+def test_veg_bought_loose_or_bagged_stays_in_grams(name: str) -> None:
+    assert by_name(name).stock_unit is StockUnit.GRAMS
+
+
+def test_a_garlic_clove_name_means_one_clove_of_garlic() -> None:
+    garlic = by_name("garlic")
+
+    for spelling in ("garlic clove", "Garlic  Cloves", "garlic cloves peeled and minced"):
+        assert garlic.unit_named_by(spelling) is CountUnit.CLOVE, spelling
+    assert garlic.unit_named_by("garlic bulb") is None
+
+
+@pytest.mark.parametrize(
+    ("alias", "name"),
+    [
+        ("white onion", "onion"),
+        ("baby shallot", "shallot"),
+        ("granny smith apple", "apple"),
+        ("hispi cabbage", "cabbage"),
+        ("sweetcorn cob", "sweetcorn"),
+        ("sweet potatoes", "sweet potato"),
+        ("small red pepper", "red pepper"),
+        ("blood orange", "orange"),
+    ],
+)
+def test_common_recipe_names_for_whole_produce_are_aliases(alias: str, name: str) -> None:
+    assert alias in by_name(name).aliases

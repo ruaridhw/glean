@@ -82,7 +82,10 @@ class SyncItem(BaseModel):
     )
     density_g_per_ml: float | None = Field(description="Density in g/ml, where known.")
     stock_amount_per_unit: dict[CountUnit, float] = Field(
-        description="What one of each count unit comes to in the item's stock unit. Empty where unknown."
+        description="What one of each count unit comes to in `amount_unit`. Empty where unknown."
+    )
+    amount_unit: StockUnit | None = Field(
+        description="The unit of `stock_amount_per_unit`, g or ml; null where there are no amounts."
     )
     source: Source = Field(description="Whether the item came from the seed or was added provisionally by an LLM.")
 
@@ -91,6 +94,9 @@ class SyncAlias(BaseModel):
     key: str = Field(description="The name, case-folded and whitespace-collapsed: what a lookup matches on.")
     name: str = Field(description="The name as written.")
     item_id: str = Field(description="The catalogue item the name resolves to.")
+    unit: CountUnit | None = Field(
+        description="The unit one of this name stands for; null when it names the whole item."
+    )
 
 
 class CatalogueSyncResponse(BaseModel):
@@ -118,9 +124,13 @@ def _sync_group(group_id: GroupId, rules: GroupRules) -> SyncGroup:
     )
 
 
-def _sync_aliases(item: CatalogueItem) -> list[SyncAlias]:
+def _sync_aliases(item: CatalogueItem, *, with_parts: bool) -> list[SyncAlias]:
     names = {name_key(name): name for name in (*reversed(item.aliases), item.name)}
-    return [SyncAlias(key=key, name=name, item_id=item.id) for key, name in sorted(names.items())]
+    return [
+        SyncAlias(key=key, name=name, item_id=item.id, unit=item.unit_named_by(key))
+        for key, name in sorted(names.items())
+        if with_parts or item.unit_named_by(key) is None
+    ]
 
 
 @lru_cache(maxsize=2)
@@ -158,6 +168,13 @@ def normalise_names(
 def sync_catalogue(
     store: Annotated[CatalogueStore, Depends(get_catalogue_store)],
     since: Annotated[int, Query(ge=0, description="The catalogue version the device holds; 0 is everything.")] = 0,
+    alias_units: Annotated[
+        bool,
+        Query(
+            description="Set by a device that reads an alias's `unit`. Without it, names for part of an item are left "
+            "out, since read as plain aliases they would count a clove as a bulb."
+        ),
+    ] = False,
 ) -> CatalogueSyncResponse:
     changes = store.changes_since(since)
     return CatalogueSyncResponse(
@@ -174,9 +191,10 @@ def sync_catalogue(
                 former_ids=list(item.former_ids),
                 density_g_per_ml=item.density_g_per_ml,
                 stock_amount_per_unit=item.stock_amount_per_unit,
+                amount_unit=item.weights_unit,
                 source=item.source,
             )
             for item in changes.items
         ],
-        aliases=[alias for item in changes.items for alias in _sync_aliases(item)],
+        aliases=[alias for item in changes.items for alias in _sync_aliases(item, with_parts=alias_units)],
     )
