@@ -578,18 +578,15 @@ class PantryRepository {
       return;
     }
     final into = canonicalUnitFor(held);
-    if (meets(unit, into)) return;
-    // Ask about whichever of the two is a count, the new one first.
-    final bool askNew = !isMeasure(unit) || isMeasure(into);
-    final String asked = askNew ? unit : into;
-    final String other = askNew ? into : unit;
-    // A count is sized in the stock unit, so that it can be stored in it.
-    question(
-      asked,
-      isMeasure(stockUnit) && !isMeasure(other) ? stockUnit : other,
-      heldUnit: held,
-    );
-    if (!meets(unit, into)) question(into, stockUnit, heldUnit: held);
+    // Size whichever of the two is a count nothing is known about, the new one first.
+    for (final (asked, other) in [(unit, into), (into, unit)]) {
+      if (meets(unit, into)) return;
+      if (isMeasure(asked) || draft.sizes.containsKey(asked)) continue;
+      // A count is sized in the stock unit, so that it can be stored in it.
+      question(asked, isMeasure(stockUnit) ? stockUnit : other, heldUnit: held);
+    }
+    // What is left is a weight against a volume of something with no density.
+    if (!meets(unit, into)) question('ml', 'g', heldUnit: held);
   }
 
   // Keeps the household's answers, so that the same thing is not asked again.
