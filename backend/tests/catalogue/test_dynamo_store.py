@@ -33,16 +33,22 @@ _CFN_ONLY = {"TableName", "TableClass", "PointInTimeRecoverySpecification"}
 
 @pytest.fixture
 def atomic_transactions(monkeypatch: pytest.MonkeyPatch) -> None:
-    """moto runs transactions without a lock (and rolls back from a snapshot), so racing threads corrupt it.
-    Real DynamoDB transactions are atomic; give the fake the same property."""
-    lock = threading.Lock()
-    original = DynamoDBBackend.transact_write_items
+    """moto applies a transaction's writes one by one, with no lock (and rolls back from a snapshot), so racing
+    threads can read half a transaction or corrupt it. Real DynamoDB transactions are atomic; give the fake the same
+    property by making each call, reads included, wait for the one in progress. Calls still interleave between
+    each other, so writers race as they do against the real table.
+    """
+    lock = threading.RLock()  # a transaction calls put_item and update_item itself
 
-    def locked(self: DynamoDBBackend, *args: Any, **kwargs: Any) -> Any:
-        with lock:
-            return original(self, *args, **kwargs)
+    def serialised(original: Any) -> Any:
+        def call(self: DynamoDBBackend, *args: Any, **kwargs: Any) -> Any:
+            with lock:
+                return original(self, *args, **kwargs)
 
-    monkeypatch.setattr(DynamoDBBackend, "transact_write_items", locked)
+        return call
+
+    for name in ("transact_write_items", "put_item", "get_item", "query", "scan"):
+        monkeypatch.setattr(DynamoDBBackend, name, serialised(getattr(DynamoDBBackend, name)))
 
 
 @pytest.fixture
