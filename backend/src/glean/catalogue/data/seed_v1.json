@@ -9,7 +9,10 @@
     "cooking onion"
    ],
    "group": "onions_and_garlic",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 150
+   }
   },
   {
    "name": "garlic",
@@ -17,7 +20,11 @@
     "garlic bulb"
    ],
    "group": "onions_and_garlic",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 50,
+    "clove": 5
+   }
   },
   {
    "name": "eggs",
@@ -177,7 +184,10 @@
     "pointed cabbage"
    ],
    "group": "cabbage_and_broccoli",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 900
+   }
   },
   {
    "name": "bok choy",
@@ -210,7 +220,10 @@
     "calabrese"
    ],
    "group": "cabbage_and_broccoli",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 350
+   }
   },
   {
    "name": "cauliflower",
@@ -218,7 +231,10 @@
     "cauliflower head"
    ],
    "group": "cabbage_and_broccoli",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 700
+   }
   },
   {
    "name": "savoy cabbage",
@@ -226,7 +242,10 @@
     "curly cabbage"
    ],
    "group": "cabbage_and_broccoli",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 800
+   }
   },
   {
    "name": "red cabbage",
@@ -234,7 +253,10 @@
     "purple cabbage"
    ],
    "group": "cabbage_and_broccoli",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 1000
+   }
   },
   {
    "name": "tenderstem broccoli",
@@ -276,7 +298,10 @@
     "purple onion"
    ],
    "group": "onions_and_garlic",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 150
+   }
   },
   {
    "name": "spring onion",
@@ -297,7 +322,10 @@
     "banana shallot"
    ],
    "group": "onions_and_garlic",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 30
+   }
   },
   {
    "name": "frozen diced onion",
@@ -353,7 +381,10 @@
     "maris piper"
    ],
    "group": "root_veg",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 175
+   }
   },
   {
    "name": "sweet potato",
@@ -361,7 +392,10 @@
     "orange potato"
    ],
    "group": "root_veg",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 250
+   }
   },
   {
    "name": "carrot",
@@ -370,13 +404,19 @@
     "bunched carrots"
    ],
    "group": "root_veg",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 80
+   }
   },
   {
    "name": "parsnip",
    "aliases": [],
    "group": "root_veg",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 120
+   }
   },
   {
    "name": "beetroot",
@@ -385,7 +425,10 @@
     "candy beetroot"
    ],
    "group": "root_veg",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 100
+   }
   },
   {
    "name": "swede",
@@ -393,7 +436,10 @@
     "neep"
    ],
    "group": "root_veg",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 600
+   }
   },
   {
    "name": "ginger",
@@ -438,7 +484,10 @@
     "tinned new potatoes"
    ],
    "group": "root_veg",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 560
+   }
   },
   {
    "name": "turnip",
@@ -446,7 +495,10 @@
     "white turnip"
    ],
    "group": "root_veg",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 150
+   }
   },
   {
    "name": "tomato",
@@ -456,7 +508,10 @@
     "round tomatoes"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 90
+   }
   },
   {
    "name": "cherry tomato",
@@ -465,7 +520,10 @@
     "snack tomatoes"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 15
+   }
   },
   {
    "name": "aubergine",
@@ -474,7 +532,10 @@
     "brinjal"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 300
+   }
   },
   {
    "name": "red pepper",
@@ -482,7 +543,10 @@
     "red bell pepper"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 160
+   }
   },
   {
    "name": "green pepper",
@@ -490,7 +554,10 @@
     "green bell pepper"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 160
+   }
   },
   {
    "name": "yellow pepper",
@@ -498,7 +565,10 @@
     "yellow bell pepper"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 160
+   }
   },
   {
    "name": "tinned chopped tomatoes",
@@ -507,7 +577,10 @@
     "chopped tomatoes"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "tinned plum tomatoes",
@@ -515,7 +588,10 @@
     "whole peeled tomatoes"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "tinned cherry tomatoes",
@@ -523,7 +599,10 @@
     "canned cherry tomatoes"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "passata",
@@ -532,7 +611,10 @@
     "tomato passata"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 500
+   }
   },
   {
    "name": "sun-dried tomato",
@@ -583,7 +665,10 @@
     "large tomatoes"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 220
+   }
   },
   {
    "name": "plum tomato",
@@ -591,13 +676,19 @@
     "roma tomato"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 60
+   }
   },
   {
    "name": "orange pepper",
    "aliases": [],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 160
+   }
   },
   {
    "name": "baby aubergine",
@@ -605,7 +696,10 @@
     "thai aubergine"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 80
+   }
   },
   {
    "name": "tinned tomato sauce",
@@ -631,7 +725,10 @@
     "canned chickpeas"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "dried chickpeas",
@@ -648,7 +745,10 @@
     "beans in tomato sauce"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 415
+   }
   },
   {
    "name": "dried red lentils",
@@ -672,7 +772,10 @@
     "red kidney beans"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "tinned cannellini beans",
@@ -680,7 +783,10 @@
     "white kidney beans"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "tinned butter beans",
@@ -690,7 +796,10 @@
     "tinned butter beans in water"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "tinned borlotti beans",
@@ -698,7 +807,10 @@
     "cranberry beans"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "tinned black beans",
@@ -706,7 +818,10 @@
     "black turtle beans"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "dried pinto beans",
@@ -730,7 +845,10 @@
     "canned flageolet"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "dried black-eyed beans",
@@ -746,7 +864,10 @@
     "bean salad mix"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "dried mung beans",
@@ -795,7 +916,10 @@
     "navy beans"
    ],
    "group": "beans_and_pulses",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "dried brown lentils",
@@ -838,6 +962,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 14
+   },
+   "stock_amount_per_unit": {
+    "units": 120
    }
   },
   {
@@ -849,6 +976,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 14
+   },
+   "stock_amount_per_unit": {
+    "units": 70
    }
   },
   {
@@ -861,6 +991,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 14
+   },
+   "stock_amount_per_unit": {
+    "units": 180
    }
   },
   {
@@ -873,6 +1006,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 14
+   },
+   "stock_amount_per_unit": {
+    "units": 300
    }
   },
   {
@@ -891,7 +1027,10 @@
     "canned mandarins"
    ],
    "group": "fruit",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 300
+   }
   },
   {
    "name": "mango",
@@ -899,7 +1038,10 @@
     "kent mango"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "pineapple",
@@ -907,7 +1049,10 @@
     "ananas"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 1000
+   }
   },
   {
    "name": "papaya",
@@ -915,7 +1060,10 @@
     "pawpaw"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 500
+   }
   },
   {
    "name": "kiwi",
@@ -925,7 +1073,10 @@
     "kiwi fruit"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 75
+   }
   },
   {
    "name": "passion fruit",
@@ -933,7 +1084,10 @@
     "maracuya"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 35
+   }
   },
   {
    "name": "tinned pineapple chunks",
@@ -942,7 +1096,10 @@
     "pineapple pieces"
    ],
    "group": "fruit",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 435
+   }
   },
   {
    "name": "frozen mango chunks",
@@ -974,7 +1131,10 @@
     "canned lychees"
    ],
    "group": "fruit",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 425
+   }
   },
   {
    "name": "dried apricots",
@@ -1003,6 +1163,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 5
+   },
+   "stock_amount_per_unit": {
+    "units": 150
    }
   },
   {
@@ -1014,6 +1177,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 5
+   },
+   "stock_amount_per_unit": {
+    "units": 140
    }
   },
   {
@@ -1025,6 +1191,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 5
+   },
+   "stock_amount_per_unit": {
+    "units": 70
    }
   },
   {
@@ -1036,6 +1205,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 5
+   },
+   "stock_amount_per_unit": {
+    "units": 40
    }
   },
   {
@@ -1057,7 +1229,10 @@
     "peaches in juice"
    ],
    "group": "fruit",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 410
+   }
   },
   {
    "name": "frozen cherries",
@@ -1073,7 +1248,10 @@
     "stewed prunes"
    ],
    "group": "fruit",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 410
+   }
   },
   {
    "name": "strawberries",
@@ -1189,7 +1367,10 @@
     "loin chops"
    ],
    "group": "red_meat",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 100
+   }
   },
   {
    "name": "beef steak",
@@ -1199,7 +1380,10 @@
     "ribeye"
    ],
    "group": "red_meat",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 225
+   }
   },
   {
    "name": "lamb leg",
@@ -1216,7 +1400,10 @@
     "beef patties"
    ],
    "group": "red_meat",
-   "form": "frozen"
+   "form": "frozen",
+   "stock_amount_per_unit": {
+    "units": 113
+   }
   },
   {
    "name": "tinned corned beef",
@@ -1224,7 +1411,10 @@
     "bully beef"
    ],
    "group": "red_meat",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 340
+   }
   },
   {
    "name": "frozen beef meatballs",
@@ -1257,7 +1447,10 @@
     "frozen chops"
    ],
    "group": "red_meat",
-   "form": "frozen"
+   "form": "frozen",
+   "stock_amount_per_unit": {
+    "units": 100
+   }
   },
   {
    "name": "beef brisket",
@@ -1282,7 +1475,10 @@
     "canned beef stew"
    ],
    "group": "red_meat",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "frozen diced beef",
@@ -1312,7 +1508,10 @@
     "canned meatballs"
    ],
    "group": "red_meat",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "beef liver",
@@ -1328,7 +1527,10 @@
     "lamb shanks"
    ],
    "group": "red_meat",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 400
+   }
   },
   {
    "name": "frozen lamb pieces",
@@ -1352,7 +1554,10 @@
     "frozen steak"
    ],
    "group": "red_meat",
-   "form": "frozen"
+   "form": "frozen",
+   "stock_amount_per_unit": {
+    "units": 225
+   }
   },
   {
    "name": "chicken breast",
@@ -1361,7 +1566,10 @@
     "chicken breast fillets"
    ],
    "group": "poultry",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 170
+   }
   },
   {
    "name": "chicken thighs",
@@ -1369,7 +1577,10 @@
     "thighs"
    ],
    "group": "poultry",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 100
+   }
   },
   {
    "name": "whole chicken",
@@ -1378,7 +1589,10 @@
     "whole bird"
    ],
    "group": "poultry",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 1500
+   }
   },
   {
    "name": "chicken drumsticks",
@@ -1386,7 +1600,10 @@
     "drumsticks"
    ],
    "group": "poultry",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 100
+   }
   },
   {
    "name": "frozen chicken breast",
@@ -1395,7 +1612,10 @@
     "frozen chicken"
    ],
    "group": "poultry",
-   "form": "frozen"
+   "form": "frozen",
+   "stock_amount_per_unit": {
+    "units": 150
+   }
   },
   {
    "name": "frozen chicken nuggets",
@@ -1430,7 +1650,10 @@
     "turkey escalopes"
    ],
    "group": "poultry",
-   "form": "frozen"
+   "form": "frozen",
+   "stock_amount_per_unit": {
+    "units": 100
+   }
   },
   {
    "name": "chicken wings",
@@ -1438,7 +1661,10 @@
     "buffalo wings"
    ],
    "group": "poultry",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 80
+   }
   },
   {
    "name": "diced chicken breast",
@@ -1454,7 +1680,10 @@
     "salmon"
    ],
    "group": "fish_and_seafood",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 120
+   }
   },
   {
    "name": "cod fillet",
@@ -1462,7 +1691,10 @@
     "cod"
    ],
    "group": "fish_and_seafood",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 130
+   }
   },
   {
    "name": "tinned tuna chunks",
@@ -1471,7 +1703,10 @@
     "tuna"
    ],
    "group": "fish_and_seafood",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 145
+   }
   },
   {
    "name": "frozen prawns",
@@ -1499,7 +1734,10 @@
     "breaded fish fingers"
    ],
    "group": "fish_and_seafood",
-   "form": "frozen"
+   "form": "frozen",
+   "stock_amount_per_unit": {
+    "units": 28
+   }
   },
   {
    "name": "tinned sardines",
@@ -1508,7 +1746,10 @@
     "sardines in tomato"
    ],
    "group": "fish_and_seafood",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 120
+   }
   },
   {
    "name": "frozen calamari",
@@ -1541,7 +1782,10 @@
     "mackerel fillets"
    ],
    "group": "fish_and_seafood",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 125
+   }
   },
   {
    "name": "haddock fillet",
@@ -1549,7 +1793,10 @@
     "smoked haddock"
    ],
    "group": "fish_and_seafood",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 130
+   }
   },
   {
    "name": "frozen fish pie mix",
@@ -1565,7 +1812,10 @@
     "anchovy fillets"
    ],
    "group": "fish_and_seafood",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 50
+   }
   },
   {
    "name": "sea bass fillet",
@@ -1573,7 +1823,10 @@
     "seabass"
    ],
    "group": "fish_and_seafood",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 90
+   }
   },
   {
    "name": "frozen seafood cocktail",
@@ -1598,7 +1851,10 @@
     "canned crab"
    ],
    "group": "fish_and_seafood",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 145
+   }
   },
   {
    "name": "frozen scampi",
@@ -1614,7 +1870,10 @@
     "rainbow trout"
    ],
    "group": "fish_and_seafood",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 100
+   }
   },
   {
    "name": "frozen scallops",
@@ -1639,7 +1898,10 @@
     "pink salmon"
    ],
    "group": "fish_and_seafood",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 213
+   }
   },
   {
    "name": "monkfish tail",
@@ -1733,6 +1995,9 @@
     "stock_unit": "g",
     "unopened_shelf_life_days": 14,
     "once_opened_shelf_life_days": 3
+   },
+   "stock_amount_per_unit": {
+    "units": 125
    }
   },
   {
@@ -1831,6 +2096,9 @@
     "stock_unit": "g",
     "unopened_shelf_life_days": 90,
     "once_opened_shelf_life_days": 14
+   },
+   "stock_amount_per_unit": {
+    "units": 225
    }
   },
   {
@@ -1994,6 +2262,9 @@
     "tracking_mode": "counted",
     "stock_unit": "g",
     "unopened_shelf_life_days": 365
+   },
+   "stock_amount_per_unit": {
+    "units": 410
    }
   },
   {
@@ -4345,7 +4616,10 @@
     "zucchini"
    ],
    "group": "tomatoes_peppers_and_aubergines",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 200
+   }
   },
   {
    "name": "cucumber",
@@ -4379,6 +4653,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 14
+   },
+   "stock_amount_per_unit": {
+    "units": 150
    }
   },
   {
@@ -4391,13 +4668,19 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 7
+   },
+   "stock_amount_per_unit": {
+    "units": 20
    }
   },
   {
    "name": "butternut squash",
    "aliases": [],
    "group": "root_veg",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 1000
+   }
   },
   {
    "name": "sweetcorn",
@@ -4408,6 +4691,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 4
+   },
+   "stock_amount_per_unit": {
+    "units": 200
    }
   },
   {
@@ -4416,7 +4702,10 @@
     "canned sweetcorn"
    ],
    "group": "root_veg",
-   "form": "tinned_jarred"
+   "form": "tinned_jarred",
+   "stock_amount_per_unit": {
+    "units": 340
+   }
   },
   {
    "name": "frozen sweetcorn",
@@ -4447,7 +4736,10 @@
     "avocados"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 170
+   }
   },
   {
    "name": "banana",
@@ -4455,7 +4747,10 @@
     "bananas"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 120
+   }
   },
   {
    "name": "apple",
@@ -4467,6 +4762,9 @@
    "form": "fresh",
    "overrides": {
     "unopened_shelf_life_days": 30
+   },
+   "stock_amount_per_unit": {
+    "units": 150
    }
   },
   {
@@ -4475,7 +4773,10 @@
     "pears"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 160
+   }
   },
   {
    "name": "grapes",
@@ -4493,7 +4794,10 @@
     "pork loin steaks"
    ],
    "group": "red_meat",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 150
+   }
   },
   {
    "name": "pork mince",
@@ -4515,6 +4819,9 @@
    "overrides": {
     "unopened_shelf_life_days": 10,
     "once_opened_shelf_life_days": 3
+   },
+   "stock_amount_per_unit": {
+    "units": 30
    }
   },
   {
@@ -4523,7 +4830,10 @@
     "pork sausages"
    ],
    "group": "red_meat",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 57
+   }
   },
   {
    "name": "gammon",
@@ -4679,6 +4989,9 @@
     "stock_unit": "ml",
     "unopened_shelf_life_days": 730,
     "once_opened_shelf_life_days": 4
+   },
+   "stock_amount_per_unit": {
+    "units": 400
    }
   },
   {
@@ -4823,13 +5136,19 @@
     "honeydew melon"
    ],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 1000
+   }
   },
   {
    "name": "watermelon",
    "aliases": [],
    "group": "fruit",
-   "form": "fresh"
+   "form": "fresh",
+   "stock_amount_per_unit": {
+    "units": 3000
+   }
   }
  ]
 }

@@ -101,6 +101,12 @@ create_provisional
 record_unmatched
 is_unmatched
 density_g_per_ml  # CatalogueItem Pydantic field
+CLOVE  # CountUnit member, read from the seed and stored items
+SPRIG  # CountUnit member, read from the seed and stored items
+BUNCH  # CountUnit member, read from the seed and stored items
+HANDFUL  # CountUnit member, read from the seed and stored items
+KNOB  # CountUnit member, read from the seed and stored items
+CM  # CountUnit member, read from the seed and stored items
 _trim_aliases  # Pydantic field validator
 _check_form_and_stock_unit  # Pydantic model validator
 section  # CatalogueItem resolved rule

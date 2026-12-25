@@ -14,7 +14,7 @@ from pydantic import (
 
 from glean.catalogue.dynamo_store import DynamoCatalogueStore
 from glean.catalogue.groups import GROUPS, Form, GroupId, GroupRules, Kind, StockUnit, TrackingMode
-from glean.catalogue.models import CatalogueItem, ItemOverrides, Source, name_key
+from glean.catalogue.models import CatalogueItem, CountUnit, ItemOverrides, Source, name_key
 from glean.catalogue.normalise import MAX_NAMES, NormalisedName, normalise
 from glean.catalogue.sections import Section  # noqa: TC001 - pydantic resolves this annotation at runtime.
 from glean.catalogue.store import CatalogueStore  # noqa: TC001 - FastAPI resolves this via Depends at runtime.
@@ -81,6 +81,9 @@ class SyncItem(BaseModel):
         description="Ids of items merged into this one; a device resolves each to this item. Empty when none."
     )
     density_g_per_ml: float | None = Field(description="Density in g/ml, where known.")
+    stock_amount_per_unit: dict[CountUnit, float] = Field(
+        description="What one of each count unit comes to in the item's stock unit. Empty where unknown."
+    )
     source: Source = Field(description="Whether the item came from the seed or was added provisionally by an LLM.")
 
 
@@ -170,6 +173,7 @@ def sync_catalogue(
                 section=item.section,
                 former_ids=list(item.former_ids),
                 density_g_per_ml=item.density_g_per_ml,
+                stock_amount_per_unit=item.stock_amount_per_unit,
                 source=item.source,
             )
             for item in changes.items

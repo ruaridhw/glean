@@ -76,3 +76,18 @@ def test_corrected_coconut_alias_reseeds_once_and_reaches_delta_sync(table: Any)
     assert seed_catalogue.seed_catalogue(store) == 0
     assert store.changes_since(changes.version).items == []
     assert store.catalogue_version() == changes.version
+
+
+def test_reseeding_a_catalogue_from_before_piece_amounts_sends_devices_only_the_items_that_gained_them(
+    table: Any,
+) -> None:
+    store = DynamoCatalogueStore("seed-test")
+    items = load_seed().items
+    store.seed(item.model_copy(update={"stock_amount_per_unit": {}}) for item in items)
+    held_version = store.catalogue_version()
+    weighed = [item for item in items if item.stock_amount_per_unit]
+
+    assert seed_catalogue.seed_catalogue(store) == len(weighed)
+    changes = store.changes_since(held_version)
+    assert sorted(changes.items, key=lambda item: item.id) == sorted(weighed, key=lambda item: item.id)
+    assert store.get_by_name("onion").stock_amount_per_unit == {"units": 150}

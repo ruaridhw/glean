@@ -24,6 +24,18 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name_key(name)).strip("-")
 
 
+class CountUnit(StrEnum):
+    """The units the recipe parser can count an ingredient in. `units` is one of the item itself."""
+
+    UNITS = "units"
+    CLOVE = "clove"
+    SPRIG = "sprig"
+    BUNCH = "bunch"
+    HANDFUL = "handful"
+    KNOB = "knob"
+    CM = "cm"
+
+
 class ItemOverrides(BaseModel):
     """Per-item changes to the rules its group would give it."""
 
@@ -56,6 +68,12 @@ class CatalogueItem(BaseModel):
         "keyed on it, to this item.",
     )
     density_g_per_ml: float | None = Field(default=None, gt=0, description="Density in g/ml, where known.")
+    stock_amount_per_unit: dict[CountUnit, Annotated[float, Field(gt=0, allow_inf_nan=False)]] = Field(
+        default_factory=dict,
+        description="What one of each count unit comes to in the item's stock unit, e.g. grams in one onion or one "
+        "clove of garlic. A tin is its labelled weight, which is what recipes quote, not its drained weight. Only for "
+        "items counted in g or ml; empty where unknown or where 'one' is ambiguous.",
+    )
     source: Source = Field(description="Whether the item came from the seed or was added provisionally by an LLM.")
 
     @field_validator("aliases")
@@ -72,6 +90,8 @@ class CatalogueItem(BaseModel):
             raise ValueError(f"{self.group.value} does not allow form {self.form.value}")
         if self.tracking_mode is TrackingMode.COUNTED and self.stock_unit is None:
             raise ValueError(f"{self.name}: a counted item needs a stock unit")
+        if self.stock_amount_per_unit and self.stock_unit not in (StockUnit.GRAMS, StockUnit.MILLILITRES):
+            raise ValueError(f"{self.name}: only an item counted in g or ml can have an amount per unit")
         return self
 
     @property
