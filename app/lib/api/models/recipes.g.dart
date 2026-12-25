@@ -198,3 +198,75 @@ Map<String, dynamic> _$ImportUrlRequestToJson(ImportUrlRequest instance) =>
       'rendered_html': instance.renderedHtml,
       'fetched_url': instance.fetchedUrl,
     };
+
+Map<String, dynamic> _$DiscoverRequestToJson(DiscoverRequest instance) =>
+    <String, dynamic>{
+      'category': instance.category,
+      'cursor': instance.cursor,
+      'seed': instance.seed,
+      'pantry': instance.pantry.map((e) => e.toJson()).toList(),
+      'cooked_history': instance.cookedHistory.map((e) => e.toJson()).toList(),
+      'dietary_flags': instance.dietaryFlags,
+      'max_active_time_mins': instance.maxActiveTimeMins,
+      'profile': instance.profile,
+      'local_date': instance.localDate,
+    };
+
+DiscoverItem _$DiscoverItemFromJson(Map<String, dynamic> json) =>
+    $checkedCreate(
+      'DiscoverItem',
+      json,
+      ($checkedConvert) {
+        final val = DiscoverItem(
+          externalId: $checkedConvert('external_id', (v) => v as String),
+          title: $checkedConvert('title', (v) => v as String),
+          cuisine: $checkedConvert('cuisine', (v) => v as String?),
+          difficulty: $checkedConvert('difficulty', (v) => v as String?),
+          totalTimeMins: $checkedConvert(
+            'total_time_mins',
+            (v) => (v as num?)?.toInt(),
+          ),
+          dietaryFlags: $checkedConvert(
+            'dietary_flags',
+            (v) =>
+                (v as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+          ),
+          reason: $checkedConvert('reason', (v) => v as String? ?? ''),
+        );
+        return val;
+      },
+      fieldKeyMap: const {
+        'externalId': 'external_id',
+        'totalTimeMins': 'total_time_mins',
+        'dietaryFlags': 'dietary_flags',
+      },
+    );
+
+DiscoverCategory _$DiscoverCategoryFromJson(Map<String, dynamic> json) =>
+    $checkedCreate('DiscoverCategory', json, ($checkedConvert) {
+      final val = DiscoverCategory(
+        id: $checkedConvert('id', (v) => v as String),
+        title: $checkedConvert('title', (v) => v as String),
+      );
+      return val;
+    });
+
+DiscoverResponse _$DiscoverResponseFromJson(Map<String, dynamic> json) =>
+    $checkedCreate('DiscoverResponse', json, ($checkedConvert) {
+      final val = DiscoverResponse(
+        items: $checkedConvert(
+          'items',
+          (v) => (v as List<dynamic>)
+              .map((e) => DiscoverItem.fromJson(e as Map<String, dynamic>))
+              .toList(),
+        ),
+        categories: $checkedConvert(
+          'categories',
+          (v) => (v as List<dynamic>)
+              .map((e) => DiscoverCategory.fromJson(e as Map<String, dynamic>))
+              .toList(),
+        ),
+        nextCursor: $checkedConvert('next_cursor', (v) => v as String?),
+      );
+      return val;
+    }, fieldKeyMap: const {'nextCursor': 'next_cursor'});

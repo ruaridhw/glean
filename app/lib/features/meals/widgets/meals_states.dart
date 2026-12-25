@@ -53,3 +53,24 @@ class MealsMessagePanel extends StatelessWidget {
     );
   }
 }
+
+/// What a segment that needs the backend shows while the session is expired.
+class MealsSignedOutPanel extends StatelessWidget {
+  const MealsSignedOutPanel({
+    this.title = 'Sign in to search recipes',
+    super.key,
+  });
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return MealsMessagePanel(
+      icon: Icons.wifi_off_rounded,
+      title: title,
+      message:
+          'Reconnect to search or import recipes. Your saved '
+          'recipes are still here.',
+    );
+  }
+}

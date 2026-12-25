@@ -85,6 +85,20 @@ class GleanApiClient {
     );
   }
 
+  /// One page of the browse feed. Free and not rate limited: no model is called.
+  Future<DiscoverResponse> discoverRecipes(DiscoverRequest request) {
+    final uri = _uri('/recipes/discover');
+    return _send(
+      uri,
+      () async => httpClient.post(
+        uri,
+        headers: await _jsonHeaders(),
+        body: jsonEncode(request.toJson()),
+      ),
+      (dynamic json) => DiscoverResponse.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
   // --- Meal plan ---
 
   /// Starts a Generate run. The backend queues it and returns at once with the id to poll (202), so the call is
