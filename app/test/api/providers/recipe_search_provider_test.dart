@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:glean/api/models/recipes.dart';
 import 'package:glean/api/providers/api_providers.dart';
 import 'package:glean/api/providers/recipe_providers.dart';
+import 'package:glean/data/models/user_config_view.dart';
+import 'package:glean/data/providers/household_profile_providers.dart';
+import 'package:glean/data/providers/user_config_providers.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 
@@ -30,7 +33,11 @@ void main() {
     final httpClient = MockHttpClient();
     var requestCount = 0;
     when(
-      () => httpClient.get(any(), headers: any(named: 'headers')),
+      () => httpClient.post(
+        any(),
+        headers: any(named: 'headers'),
+        body: any(named: 'body'),
+      ),
     ).thenAnswer((_) async {
       requestCount += 1;
       return http.Response(
@@ -45,6 +52,10 @@ void main() {
         apiBaseUrlProvider.overrideWithValue('http://localhost:8000'),
         apiAccessTokenProvider.overrideWithValue(() async => null),
         httpClientProvider.overrideWithValue(httpClient),
+        userConfigProvider.overrideWith(
+          (ref) => Stream.value(UserConfigView.defaults('u')),
+        ),
+        householdProfileProvider.overrideWith((ref) => Stream.value(null)),
       ],
     );
     addTearDown(container.dispose);
@@ -72,7 +83,11 @@ void main() {
   test('an empty query never issues a request', () async {
     final httpClient = MockHttpClient();
     when(
-      () => httpClient.get(any(), headers: any(named: 'headers')),
+      () => httpClient.post(
+        any(),
+        headers: any(named: 'headers'),
+        body: any(named: 'body'),
+      ),
     ).thenAnswer((_) async {
       return http.Response(
         jsonEncode({'results': <Object?>[], 'total': 0}),
@@ -86,6 +101,10 @@ void main() {
         apiBaseUrlProvider.overrideWithValue('http://localhost:8000'),
         apiAccessTokenProvider.overrideWithValue(() async => null),
         httpClientProvider.overrideWithValue(httpClient),
+        userConfigProvider.overrideWith(
+          (ref) => Stream.value(UserConfigView.defaults('u')),
+        ),
+        householdProfileProvider.overrideWith((ref) => Stream.value(null)),
       ],
     );
     addTearDown(container.dispose);
@@ -93,6 +112,12 @@ void main() {
     final result = await container.read(recipeSearchProvider('   ').future);
 
     expect(result.total, 0);
-    verifyNever(() => httpClient.get(any(), headers: any(named: 'headers')));
+    verifyNever(
+      () => httpClient.post(
+        any(),
+        headers: any(named: 'headers'),
+        body: any(named: 'body'),
+      ),
+    );
   });
 }

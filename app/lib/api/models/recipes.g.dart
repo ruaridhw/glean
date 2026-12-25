@@ -177,6 +177,14 @@ RecipeSearchResult _$RecipeSearchResultFromJson(Map<String, dynamic> json) =>
       },
     );
 
+Map<String, dynamic> _$RecipeSearchRequestToJson(
+  RecipeSearchRequest instance,
+) => <String, dynamic>{
+  'q': instance.q,
+  'dietary_flags': instance.dietaryFlags,
+  'profile': instance.profile,
+};
+
 RecipeSearchResponse _$RecipeSearchResponseFromJson(
   Map<String, dynamic> json,
 ) => $checkedCreate('RecipeSearchResponse', json, ($checkedConvert) {
@@ -188,6 +196,7 @@ RecipeSearchResponse _$RecipeSearchResponseFromJson(
           .toList(),
     ),
     total: $checkedConvert('total', (v) => (v as num).toInt()),
+    hidden: $checkedConvert('hidden', (v) => (v as num?)?.toInt() ?? 0),
   );
   return val;
 });

@@ -147,16 +147,41 @@ class RecipeSearchResult {
   final List<String> dietaryFlags;
 }
 
-/// Response body for `GET /recipes/search`.
+/// Request body for `POST /recipes/search`. The backend leaves out what the household cannot or would rather not eat.
+@JsonSerializable(fieldRename: FieldRename.snake, createFactory: false)
+class RecipeSearchRequest {
+  const RecipeSearchRequest({
+    required this.q,
+    required this.dietaryFlags,
+    this.profile,
+  });
+
+  final String q;
+  final List<String> dietaryFlags;
+
+  /// As `MealPlanRequest.profile`.
+  final Map<String, dynamic>? profile;
+
+  Map<String, dynamic> toJson() => _$RecipeSearchRequestToJson(this);
+}
+
+/// Response body for `POST /recipes/search`.
 @JsonSerializable(fieldRename: FieldRename.snake, createToJson: false)
 class RecipeSearchResponse {
-  const RecipeSearchResponse({required this.results, required this.total});
+  const RecipeSearchResponse({
+    required this.results,
+    required this.total,
+    this.hidden = 0,
+  });
 
   factory RecipeSearchResponse.fromJson(Map<String, dynamic> json) =>
       _$RecipeSearchResponseFromJson(json);
 
   final List<RecipeSearchResult> results;
   final int total;
+
+  /// Matches left out because they do not fit the household.
+  final int hidden;
 }
 
 /// Request body for `POST /recipes/import-url`.

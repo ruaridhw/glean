@@ -13,7 +13,6 @@ import 'package:glean/auth/auth_controller.dart'
     show aiFeaturesAvailableProvider;
 import 'package:glean/data/models/recipe_view.dart';
 import 'package:glean/data/providers/recipes_providers.dart';
-import 'package:glean/data/providers/user_config_providers.dart';
 import 'package:glean/design_system/design_system.dart';
 
 import '../actions.dart';
@@ -21,12 +20,10 @@ import '../presentation.dart';
 import '../providers/discover_controller.dart';
 import 'discover_card.dart';
 import 'meals_states.dart';
+import 'unchecked_diets_note.dart';
 
 /// How many cards from the end the next page is asked for.
 const int _loadAhead = 5;
-
-/// The diets the backend holds no decisions for, so a browse cannot enforce them.
-const List<String> _uncheckedDiets = <String>['Keto', 'Paleo'];
 
 const Duration _slide = Duration(milliseconds: 220);
 
@@ -157,23 +154,11 @@ class _BrowseState extends ConsumerState<_Browse> {
   @override
   Widget build(BuildContext context) {
     final AppTokens tokens = context.tokens;
-    final List<String> flags =
-        ref.watch(userConfigProvider).value?.dietaryFlags ?? const <String>[];
-    final String unchecked = <String>[
-      for (final String diet in _uncheckedDiets)
-        if (flags.contains(diet)) diet.toLowerCase(),
-    ].join(' or ');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (unchecked.isNotEmpty) ...<Widget>[
-          Text(
-            "Discover can't check for $unchecked yet.",
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          SizedBox(height: tokens.spacing.sm),
-        ],
+        const UncheckedDietsNote(feature: 'Discover'),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(

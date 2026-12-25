@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/providers/household_profile_providers.dart';
+import '../../data/providers/user_config_providers.dart';
+import '../models/planning_profile.dart';
 import '../models/recipes.dart';
 import '../text_input.dart';
 import 'api_providers.dart';
@@ -14,6 +17,9 @@ const Duration recipeSearchDebounce = Duration(milliseconds: 350);
 /// to a new keystroke the previous family instance loses its last listener and is torn down; if that happens
 /// before its `Future.delayed` elapses, `ref.mounted` is false and the request is never issued. This debounces
 /// when the request is issued; it does not cancel one in flight.
+///
+/// It asks on behalf of the household, and asks again when their diet or profile changes under an open search.
+/// Settings that cannot be read fail the search, rather than show recipes that may break them.
 // No explicit type annotation: `FutureProviderFamily` is only exported from `package:riverpod/misc.dart`, which
 // pubspec.yaml doesn't declare; inferring avoids a `depend_on_referenced_packages` lint.
 // Surface remote failures promptly. Riverpod's automatic retries otherwise
@@ -31,7 +37,17 @@ final recipeSearchProvider = FutureProvider.autoDispose
       }
 
       final client = ref.watch(apiClientProvider);
-      return client.searchRecipes(q: query);
+      final (config, profile) = await (
+        ref.watch(userConfigProvider.future),
+        ref.watch(householdProfileProvider.future),
+      ).wait;
+      return client.searchRecipes(
+        RecipeSearchRequest(
+          q: query,
+          dietaryFlags: config.dietaryFlags,
+          profile: planningProfileJson(profile),
+        ),
+      );
     }, retry: (retryCount, error) => null);
 
 /// Recipe detail lookup by external id. `autoDispose` so a screen that navigates away drops the fetch rather

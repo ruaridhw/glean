@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glean/api/models/recipes.dart';
 import 'package:glean/api/api_client.dart';
 import 'package:glean/api/api_exception.dart';
 import 'package:glean/logging/logging.dart';
@@ -50,7 +51,9 @@ void main() {
       );
 
       await expectLater(
-        client.searchRecipes(q: 'soup'),
+        client.searchRecipes(
+          const RecipeSearchRequest(q: 'soup', dietaryFlags: []),
+        ),
         throwsA(isA<ApiParseException>()),
       );
 
@@ -71,7 +74,9 @@ void main() {
       );
 
       await expectLater(
-        client.searchRecipes(),
+        client.searchRecipes(
+          const RecipeSearchRequest(q: 'soup', dietaryFlags: []),
+        ),
         throwsA(isA<ApiParseException>()),
       );
 
