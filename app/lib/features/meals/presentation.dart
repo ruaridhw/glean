@@ -222,3 +222,14 @@ String describeRecipeSearchError(Object error) {
   }
   return 'Search failed. Check your connection and try again.';
 }
+
+/// [describeRecipeSearchError] for a browse, whose panel title already says the recipes did not load.
+String describeRecipeBrowseError(Object error) {
+  if (error is ApiAuthException) {
+    return 'Your session has expired. Sign in again to browse recipes.';
+  }
+  if (error is ApiServerException) {
+    return 'The server returned an error. Try again in a moment.';
+  }
+  return 'Check your connection and try again.';
+}

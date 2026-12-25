@@ -62,7 +62,9 @@ class _MealsDiscoverPanelState extends ConsumerState<MealsDiscoverPanel> {
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(aiFeaturesAvailableProvider)) {
-      return const SingleChildScrollView(child: MealsSignedOutPanel());
+      return const SingleChildScrollView(
+        child: MealsSignedOutPanel(title: 'Sign in to browse recipes'),
+      );
     }
     final DiscoverState state = ref.watch(discoverControllerProvider);
     final List<DiscoverCategory>? categories = state.categories;
@@ -347,7 +349,7 @@ class _FeedEnd extends StatelessWidget {
   }
 }
 
-/// Nothing to show because the request failed, in the words Search uses for the same failure.
+/// Nothing to show because the request failed.
 class _Failed extends StatelessWidget {
   const _Failed({required this.error, required this.onRetry});
 
@@ -359,8 +361,8 @@ class _Failed extends StatelessWidget {
     return SingleChildScrollView(
       child: MealsMessagePanel(
         icon: Icons.error_outline_rounded,
-        title: 'Search failed',
-        message: describeRecipeSearchError(error),
+        title: 'Could not load recipes',
+        message: describeRecipeBrowseError(error),
         action: OutlinedButton(
           onPressed: onRetry,
           child: const Text('Try again'),
