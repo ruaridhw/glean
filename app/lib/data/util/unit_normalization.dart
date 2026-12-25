@@ -176,6 +176,24 @@ bool isMeasure(String unit) =>
 bool isPiece(String unit) =>
     const {'units', 'clove', 'slice', 'leaf'}.contains(canonicalUnitFor(unit));
 
+/// Whether [unit] is something a product is sold in.
+bool isContainer(String unit) =>
+    const {'pack', 'bag', 'box', 'bottle'}.contains(canonicalUnitFor(unit));
+
+/// Whether cooking [neededUnit] of an ingredient from stock held in [heldUnit] only records that it was used, so
+/// that any stock is enough. Always for `presence`. A `perishable` held as a count or a pack is the pack it was
+/// bought in, and a count or part of it (leaves, a handful) says nothing about how much of the pack that is.
+bool recordsUseOnly({
+  required String trackingMode,
+  required String heldUnit,
+  required String neededUnit,
+}) => switch (trackingMode) {
+  'presence' => true,
+  'perishable' =>
+    !isMeasure(heldUnit) && !isMeasure(neededUnit) && !isContainer(neededUnit),
+  _ => false,
+};
+
 enum NormalizeSource { identity, lookup, density, pieceWeight }
 
 class NormalizeResult {

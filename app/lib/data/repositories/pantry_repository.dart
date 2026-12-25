@@ -173,6 +173,9 @@ class _Draft {
   final UnitSizes sizes;
   String? receiptUnit;
   String? held;
+
+  /// The units still being asked for, whose entry in [sizes] is only a stand-in.
+  final asked = <String>{};
 }
 
 class PantryRepository {
@@ -548,14 +551,22 @@ class PantryRepository {
           piece: piece,
           heldUnit: heldUnit,
           known: {
+            // Only what a container comes to: one piece's weight is not the size of a pack of them.
             for (final MapEntry(:key, :value) in draft.sizes.entries)
-              if (piece == null && key != asked && value.unit == answerUnit)
+              if (piece == null &&
+                  key != asked &&
+                  isContainer(key) &&
+                  !draft.asked.contains(key) &&
+                  value.unit == answerUnit)
                 value.amount,
           }.toList()..sort(),
         ),
       );
       // Stands in for the answer, so the same thing is not asked twice.
-      if (piece == null) draft.sizes[asked] = (amount: 1, unit: answerUnit);
+      if (piece == null) {
+        draft.sizes[asked] = (amount: 1, unit: answerUnit);
+        draft.asked.add(asked);
+      }
     }
 
     final size = draft.sizes[unit];
@@ -905,8 +916,8 @@ class PantryRepository {
 
   /// Takes [amount] of [unit] from the pantry row for [ingredientId] as part of marking a meal "Cooked",
   /// converted into the row's unit, never more than the row holds. A row with nothing left is deleted. An amount
-  /// that is not positive, has no unit or cannot be converted takes nothing. Neither does an ingredient tracked
-  /// by presence, whose row only records that it was used. Returns null if there is no pantry
+  /// that is not positive, has no unit or cannot be converted takes nothing. Neither does one that
+  /// [recordsUseOnly] covers, whose row only records that it was used. Returns null if there is no pantry
   /// row for this ingredient (nothing to decrement, nothing to undo).
   Future<PantryCookDelta?> decrementForCook({
     required String userId,
@@ -922,7 +933,11 @@ class PantryRepository {
     final bool measured =
         amount > 0 &&
         unit.trim().isNotEmpty &&
-        await _catalogue.trackingModeOf(ingredient) != 'presence';
+        !recordsUseOnly(
+          trackingMode: await _catalogue.trackingModeOf(ingredient),
+          heldUnit: row.unit,
+          neededUnit: unit,
+        );
     final wanted = measured
         ? await _convert(
             (quantity: amount, unit: unit, unitPrice: null),
