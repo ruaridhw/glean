@@ -209,6 +209,31 @@ void main() {
       },
     );
 
+    test('each of a new pack and unsized held units, once', () async {
+      await pantry.addItem(
+        userId: userId,
+        name: 'halloumi',
+        quantity: 2,
+        unit: 'units',
+        groupId: cheese,
+      );
+      final items = [_input('halloumi', 1, 'pack', group: cheese)];
+      expect((await ask(items)).map(brief), [
+        'halloumi: 1 pack in g',
+        'halloumi: 1 units in g',
+      ]);
+      await add(items, [225, 100]);
+      expect(await held(), [('halloumi', 4.25, 'units')]);
+    });
+
+    test('a volume against held weight with no density', () async {
+      await add([_input('tahini', 100, 'g', group: cheese)]);
+      final items = [_input('tahini', 100, 'ml', group: cheese)];
+      expect((await ask(items)).map(brief), ['tahini: 1 ml in g']);
+      await add(items, [1.2]);
+      expect(await held(), [('tahini', 220, 'g')]);
+    });
+
     test('two units in one batch that cannot meet', () async {
       final items = [
         _input('crackers', 2, 'units', group: 'snacks_and_treats'),
