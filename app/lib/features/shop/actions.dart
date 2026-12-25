@@ -91,7 +91,7 @@ Future<void> deleteShoppingItemWithUndo(
 }
 
 /// The pantry review pre-filled with the checked Shopping items: name, quantity and unit as listed (a missing
-/// quantity counts as one) and the ingredient's group where it has one. Null when nothing is checked.
+/// quantity counts as one, and something only in stock or not is 1 units rather than the recipe's spoons) and the ingredient's group where it has one. Null when nothing is checked.
 Future<ReviewArgs?> checkedItemsReviewArgs(WidgetRef ref) async {
   final List<ShoppingListItemView> checked = <ShoppingListItemView>[
     for (final ShoppingListItemView item
@@ -113,7 +113,7 @@ Future<ReviewArgs?> checkedItemsReviewArgs(WidgetRef ref) async {
           reviewId: 'checked-${item.id}',
           name: item.name,
           quantity: (item.quantity ?? 0) > 0 ? item.quantity! : 1,
-          unit: item.unit ?? '',
+          unit: item.neededFor.isNotEmpty ? 'units' : item.unit ?? '',
           confidence: 1,
           groupId: groups[item.ingredientId],
           sourceRowIds: item.ids,

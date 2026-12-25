@@ -66,6 +66,22 @@ class CatalogueRepository {
     );
   }
 
+  /// How [ingredient] is tracked in this household: `counted`, `presence` or `perishable`. Its catalogue item
+  /// decides, household override included, else its ingredient group; an ingredient with neither is counted.
+  Future<String> trackingModeOf(Ingredient ingredient) async {
+    final String? itemId = ingredient.catalogueItemId;
+    if (itemId != null) {
+      final item = await effectiveIngredient(itemId);
+      if (item != null) return item.trackingMode;
+    }
+    final String? groupId = ingredient.groupId;
+    if (groupId == null) return 'counted';
+    final group = await (_db.select(
+      _db.ingredientGroups,
+    )..where((t) => t.id.equals(groupId))).getSingleOrNull();
+    return group?.trackingMode ?? 'counted';
+  }
+
   /// The store section the household chose for the catalogue item [id], as a section label: the override on the
   /// surviving item's own id, else one on a former id, exactly as [effectiveIngredient] reads it. Null when the
   /// household has not chosen one. [id] may be a former id.

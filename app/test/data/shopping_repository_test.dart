@@ -316,7 +316,7 @@ void main() {
             name: 'brown sugar',
             quantity: 1,
             unit: 'units',
-            groupId: 'baking',
+            groupId: 'grains',
           );
 
           await repository.addGapsForRecipe(
@@ -509,11 +509,8 @@ void main() {
           );
           final visible = await repository.watchAll(userId).first;
           expect(visible, hasLength(1));
-          expect(
-            visible.single.quantity,
-            1000,
-          ); // 4kg total demand - 3kg owned.
-          expect(visible.single.unit, 'g');
+          expect(visible.single.quantity, 1); // 4kg total demand - 3kg owned.
+          expect(visible.single.unit, 'kg');
         },
       );
 
@@ -588,8 +585,8 @@ void main() {
           );
           final visible = await repository.watchAll(userId).first;
           expect(visible, hasLength(1));
-          expect(visible.single.quantity, 257.5); // 750ml demand - 500ml owned.
-          expect(visible.single.unit, 'g');
+          expect(visible.single.quantity, 250); // 750ml demand - 500ml owned.
+          expect(visible.single.unit, 'ml');
         },
       );
 

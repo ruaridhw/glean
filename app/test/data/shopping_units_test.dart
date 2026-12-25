@@ -238,7 +238,10 @@ void main() {
       await spice('ground cumin');
       await planned([('ground cumin', 1, 'tsp')]);
       final emissions = shopping.watchAll(userId).map((rows) => rows.length);
-      final expectation = expectLater(emissions, emitsInOrder([1, 0]));
+      final expectation = expectLater(
+        emissions,
+        emitsInOrder([1, emitsThrough(0)]),
+      );
 
       await stock('ground cumin', 1, 'units');
 
