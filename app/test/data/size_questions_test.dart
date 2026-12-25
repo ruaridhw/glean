@@ -209,6 +209,20 @@ void main() {
       },
     );
 
+    test('two names for one catalogue item are one ingredient', () async {
+      await db.customStatement(
+        "INSERT INTO catalogue_aliases VALUES ('free range egg', "
+        "'free range egg', 'egg')",
+      );
+      final items = [
+        _input('egg', 2, 'units', group: 'eggs'),
+        _input('free range egg', 100, 'g', group: 'eggs'),
+      ];
+      expect((await ask(items)).map(brief), ['free range egg: 1 units in g']);
+      await add(items, [50]);
+      expect(await held(), [('egg', 4, 'units')]);
+    });
+
     test('each of a new pack and unsized held units, once', () async {
       await pantry.addItem(
         userId: userId,
