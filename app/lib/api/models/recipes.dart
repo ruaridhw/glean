@@ -1,5 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import 'meal_plan.dart';
+
 part 'recipes.g.dart';
 
 /// Recipe ingredient as returned inside a [RecipeOut].
@@ -171,4 +173,104 @@ class ImportUrlRequest {
   final String? fetchedUrl;
 
   Map<String, dynamic> toJson() => _$ImportUrlRequestToJson(this);
+}
+
+/// Request body for `POST /recipes/discover`: one page of one category. Every page of a browse carries the same
+/// household snapshot and [seed]; only [category] and [cursor] differ.
+@JsonSerializable(
+  fieldRename: FieldRename.snake,
+  createFactory: false,
+  explicitToJson: true,
+)
+class DiscoverRequest {
+  const DiscoverRequest({
+    required this.seed,
+    required this.pantry,
+    required this.dietaryFlags,
+    this.cookedHistory = const [],
+    this.profile,
+    this.maxActiveTimeMins,
+    this.category = forYou,
+    this.cursor,
+  });
+
+  /// The category the backend opens a browse on.
+  static const String forYou = 'for_you';
+
+  final String category;
+
+  /// [DiscoverResponse.nextCursor] of the page before, for the same category.
+  final String? cursor;
+  final int seed;
+  final List<CompressedPantryItem> pantry;
+  final List<CookedHistoryItem> cookedHistory;
+  final List<String> dietaryFlags;
+  final int? maxActiveTimeMins;
+
+  /// As `MealPlanRequest.profile`.
+  final Map<String, dynamic>? profile;
+
+  DiscoverRequest page(String category, String? cursor) => DiscoverRequest(
+    seed: seed,
+    pantry: pantry,
+    cookedHistory: cookedHistory,
+    dietaryFlags: dietaryFlags,
+    maxActiveTimeMins: maxActiveTimeMins,
+    profile: profile,
+    category: category,
+    cursor: cursor,
+  );
+
+  Map<String, dynamic> toJson() => _$DiscoverRequestToJson(this);
+}
+
+/// One card of a Discover feed. [reason] is empty when there is nothing to say.
+@JsonSerializable(fieldRename: FieldRename.snake, createToJson: false)
+class DiscoverItem extends RecipeSearchResult {
+  const DiscoverItem({
+    required super.externalId,
+    required super.title,
+    super.cuisine,
+    super.difficulty,
+    super.totalTimeMins,
+    super.dietaryFlags,
+    this.reason = '',
+  });
+
+  factory DiscoverItem.fromJson(Map<String, dynamic> json) =>
+      _$DiscoverItemFromJson(json);
+
+  @JsonKey(defaultValue: '')
+  final String reason;
+}
+
+/// A category that currently holds at least one recipe.
+@JsonSerializable(fieldRename: FieldRename.snake, createToJson: false)
+class DiscoverCategory {
+  const DiscoverCategory({required this.id, required this.title});
+
+  factory DiscoverCategory.fromJson(Map<String, dynamic> json) =>
+      _$DiscoverCategoryFromJson(json);
+
+  final String id;
+  final String title;
+}
+
+/// Response body for `POST /recipes/discover`.
+@JsonSerializable(fieldRename: FieldRename.snake, createToJson: false)
+class DiscoverResponse {
+  const DiscoverResponse({
+    required this.items,
+    required this.categories,
+    this.nextCursor,
+  });
+
+  factory DiscoverResponse.fromJson(Map<String, dynamic> json) =>
+      _$DiscoverResponseFromJson(json);
+
+  final List<DiscoverItem> items;
+
+  /// Null on the last page.
+  final String? nextCursor;
+  final List<DiscoverCategory> categories;
 }
