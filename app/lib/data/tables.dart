@@ -37,6 +37,8 @@ class Ingredients extends Table {
   // use the section derived from its name and group. Only held here while the ingredient has no catalogue item:
   // linking moves it into `ingredient_overrides`.
   TextColumn get storeSection => text().nullable()();
+  // The household's own unit sizes (`HouseholdSizes` JSON), held here and moved like [storeSection].
+  TextColumn get unitSizes => text().nullable()();
 }
 
 class PantryItems extends Table {
@@ -271,6 +273,9 @@ class IngredientOverrides extends Table {
   IntColumn get unopenedShelfLifeDays => integer().nullable()();
   IntColumn get onceOpenedShelfLifeDays => integer().nullable()();
   TextColumn get section => text().nullable()();
+
+  /// What the household said one of a unit comes to (`HouseholdSizes` JSON); wins over the catalogue's weights.
+  TextColumn get unitSizes => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {itemId};

@@ -1,7 +1,7 @@
 // Unit conversion. The backend's recipe-import parser (backend/src/glean/recipes/ingredient_parser.py) is the
 // reference for factors and densities; `backend/tests/recipes/test_unit_vocabulary.py` reads the tables below and
 // fails when the two drift, so keep them as literal maps.
-import '../models/effective_ingredient.dart';
+import '../models/unit_sizes.dart';
 
 /// The practical units an AI-proposed shopping item may carry. The backend's `ShoppingUnit` enum
 /// (backend/src/glean/shopping/schemas.py) mirrors this list by hand until a shared schema package exists;
@@ -168,6 +168,14 @@ String canonicalUnitFor(String unit) {
   return _units[spelling]?.base ?? spelling;
 }
 
+/// Whether [unit] is measured: a weight or a volume, not a count of something.
+bool isMeasure(String unit) =>
+    const {'g', 'ml'}.contains(canonicalUnitFor(unit));
+
+/// Whether one of [unit] is a single thing or part of one, rather than a pack of them or a measure.
+bool isPiece(String unit) =>
+    const {'units', 'clove', 'slice', 'leaf'}.contains(canonicalUnitFor(unit));
+
 enum NormalizeSource { identity, lookup, density, pieceWeight }
 
 class NormalizeResult {
@@ -183,15 +191,14 @@ class NormalizeResult {
 }
 
 /// Converts `quantity`/`unit` into `canonicalUnit`, which may be any unit. Volume and mass meet through the density
-/// table, keyed by `canonicalName`; counts meet weights and each other through what one piece of [ingredient] comes
-/// to, when its catalogue item says. The result's unit is `canonicalUnit` in its one spelling. Returns null when no
+/// table, keyed by `canonicalName`; counts meet weights and each other through [sizes], what one of each comes to. The result's unit is `canonicalUnit` in its one spelling. Returns null when no
 /// conversion path exists (caller falls back to the raw quantity/unit).
 NormalizeResult? normalizeUnit({
   required double quantity,
   required String unit,
   required String? canonicalUnit,
   required String canonicalName,
-  EffectiveIngredient? ingredient,
+  UnitSizes sizes = const {},
 }) {
   final from = _spellingOf(unit);
   final to = canonicalUnit == null ? from : _spellingOf(canonicalUnit);
@@ -203,22 +210,32 @@ NormalizeResult? normalizeUnit({
     );
   }
 
-  var source = _units[from];
-  var target = _units[to];
+  // A unit outside the table is known only by the size given for it.
+  ({double factor, String base})? known(String u) =>
+      _units[u] ?? (sizes.containsKey(u) ? (factor: 1, base: u) : null);
+
+  var source = known(from);
+  var target = known(to);
   if (source == null || target == null) return null;
 
   var method = NormalizeSource.lookup;
   if (source.base != target.base) {
-    // A count with a known piece weight stands for that much of the unit the weight is in.
+    // A count with a known size stands for that much of the unit the size is in, which may itself be a sized
+    // count (a pack of 6, each of 57 g). Each size is applied once, so sizes that name each other stop.
     ({double factor, String base}) weighed(({double factor, String base}) u) {
-      final amount = ingredient?.stockAmountPerUnit[u.base];
-      final amountUnit = _units[ingredient?.amountUnit];
-      if (amount == null || amountUnit == null) return u;
-      method = NormalizeSource.pieceWeight;
-      return (
-        factor: u.factor * amount * amountUnit.factor,
-        base: amountUnit.base,
-      );
+      final used = <String>{};
+      var at = u;
+      while (used.add(at.base)) {
+        final size = sizes[at.base];
+        final sizeUnit = size == null ? null : _units[size.unit];
+        if (size == null || sizeUnit == null) break;
+        method = NormalizeSource.pieceWeight;
+        at = (
+          factor: at.factor * size.amount * sizeUnit.factor,
+          base: sizeUnit.base,
+        );
+      }
+      return at;
     }
 
     source = weighed(source);

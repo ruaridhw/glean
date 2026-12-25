@@ -60,6 +60,36 @@ class IngredientsRepository {
     )..where((t) => t.id.equals(id))).getSingle();
   }
 
+  /// What [resolveOrCreate] would hand back for [canonicalName] in [groupId], without writing anything: the existing
+  /// ingredient as that call would fill it in, else one not yet saved, with an id no row has.
+  Future<Ingredient> preview({
+    required String canonicalName,
+    String? groupId,
+  }) async {
+    final name = canonicalName.toLowerCase().trim();
+    final String? itemId = await _db.catalogueItemIdForName(name);
+    final existing =
+        (itemId == null ? null : await _findByCatalogueItem(itemId)) ??
+        await _findByName(name);
+    if (existing == null) {
+      return Ingredient(
+        id: -1,
+        canonicalName: name,
+        groupId: groupId,
+        catalogueItemId: itemId,
+        isStaple: false,
+      );
+    }
+    final bool groupUnset =
+        existing.groupId == null || existing.groupId == otherGroupId;
+    return existing.copyWith(
+      groupId: groupUnset && groupId != null
+          ? Value(groupId)
+          : const Value.absent(),
+      catalogueItemId: Value(existing.catalogueItemId ?? itemId),
+    );
+  }
+
   /// The ingredient group of each of [ids] that has one; ingredients without a group are left out.
   Future<Map<int, String>> groupsById(Iterable<int> ids) async {
     final rows = await (_db.select(

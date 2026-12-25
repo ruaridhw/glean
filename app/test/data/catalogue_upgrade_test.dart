@@ -133,7 +133,7 @@ void main() {
 
       final upgraded = sqlite3.open(file.path);
       addTearDown(upgraded.close);
-      expect(upgraded.select('PRAGMA user_version').single.values.single, 10);
+      expect(upgraded.select('PRAGMA user_version').single.values.single, 11);
       for (final String table in columns.keys) {
         expect(
           _rowsOf(upgraded, table, columns[table]!),

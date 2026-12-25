@@ -291,7 +291,7 @@ void main() {
           for (final i in await shopping.watchAll(userId).first)
             formatShoppingItemLabel(i),
         ],
-        ['Halloumi · 275 g'],
+        ['halloumi · 275 g'],
       );
       await plan.markCooked(userId: userId, entryId: entry);
       expect(await held(), isEmpty);

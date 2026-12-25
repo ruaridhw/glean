@@ -142,7 +142,7 @@ void main() {
 
       final upgraded = sqlite3.open(file.path);
       addTearDown(upgraded.close);
-      expect(upgraded.select('PRAGMA user_version').single.values.single, 10);
+      expect(upgraded.select('PRAGMA user_version').single.values.single, 11);
       for (final String t in before.keys) {
         expect(
           _rows(upgraded, t, oldColumns[t]!).length,
@@ -186,7 +186,7 @@ void main() {
         'fruit',
       );
       final String snapshot = File(
-        'test/data/fixtures/schema_v6_snapshot.sql',
+        'test/data/fixtures/schema_v11_snapshot.sql',
       ).readAsStringSync();
       expect(
         snapshot,
