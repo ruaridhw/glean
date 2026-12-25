@@ -191,8 +191,9 @@ class NormalizeResult {
 }
 
 /// Converts `quantity`/`unit` into `canonicalUnit`, which may be any unit. Volume and mass meet through the density
-/// table, keyed by `canonicalName`; counts meet weights and each other through [sizes], what one of each comes to. The result's unit is `canonicalUnit` in its one spelling. Returns null when no
-/// conversion path exists (caller falls back to the raw quantity/unit).
+/// table, keyed by `canonicalName`; counts meet weights and each other through [sizes], what one of each comes to.
+/// The result's unit is `canonicalUnit` in its one spelling. Returns null when no conversion path exists (caller
+/// falls back to the raw quantity/unit).
 NormalizeResult? normalizeUnit({
   required double quantity,
   required String unit,

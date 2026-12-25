@@ -672,9 +672,9 @@ class PantryRepository {
 
   /// The one rule for how an amount of [ingredient] is stored, always in a canonical unit. While [held] has stock it
   /// is counted as that row is, except that a held pack of a known size is counted in the stock unit. Otherwise a
-  /// purchase, or a pack typed into an edit, is counted in the ingredient's stock unit if it converts into it, and anything else in its
-  /// own unit. A new count of pieces stays a count whatever one weighs, since "1" of something bought may be a whole
-  /// pack; a pack of a known size does not.
+  /// purchase, or a pack typed into an edit, is counted in the ingredient's stock unit if it converts into it, and
+  /// anything else in its own unit. A new count of pieces stays a count whatever one weighs, since "1" of something
+  /// bought may be a whole pack; a pack of a known size does not.
   ///
   /// An amount that cannot meet [held] throws [PantryUnitMismatchException], or is null for an ingredient with no
   /// stock unit, whose row only has to say there is some.
