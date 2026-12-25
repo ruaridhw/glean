@@ -85,7 +85,7 @@ def test_only_the_api_and_the_worker_get_more_than_the_default_memory() -> None:
         if resource["Type"] == "AWS::Serverless::Function"
     }
     assert effective_memory == {
-        "GleanFunction": 512,
+        "GleanFunction": 1024,
         "AgentWorkerFunction": 1024,
         "AgentDeadLetterFunction": 128,
         "PreSignUpFunction": 128,
