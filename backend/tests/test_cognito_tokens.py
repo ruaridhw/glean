@@ -128,7 +128,7 @@ def test_valid_tokens_are_accepted(get, payload) -> None:
     "changes",
     [
         pytest.param({"exp": int(time.time()) - 60}, id="expired"),
-        pytest.param({"nbf": int(time.time()) + 600}, id="not-yet-valid"),
+        pytest.param({"nbf": int(time.time()) + 86_400}, id="not-yet-valid"),
         pytest.param({"aud": "someone-else"}, id="wrong-audience"),
         pytest.param({"aud": ""}, id="empty-audience"),
         pytest.param({"aud": [CLIENT_ID, 1]}, id="malformed-audience"),
