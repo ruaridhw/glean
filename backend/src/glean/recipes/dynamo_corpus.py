@@ -110,6 +110,8 @@ _MAX_PUBLISH_ATTEMPTS = 4
 # A full rebuild re-scans the table after every lost race (correctness over speed: conflicts are rare), so it
 # gets fewer attempts than an incremental merge that only re-reads one small object.
 _MAX_REBUILD_ATTEMPTS = 3
+# A paced snapshot reads in small pages, so each wait stays short and the live app is never starved for long.
+_SNAPSHOT_PAGE_ITEMS = 100
 _REBUILD_COMMAND = "uv run python scripts/build_recipe_index.py --table <table> --bucket <recipe-cache-bucket>"
 
 
@@ -329,6 +331,49 @@ class DynamoCorpusBackend:
         """The cached projection document, as planning sees it."""
         return self._load_projection().projection
 
+    def rebuilt_projection(self) -> RecipeProjection:
+        """The projection a full rebuild would publish, computed from the table and not published.
+
+        The rebuild's dry run: compare it with `projection()` to see what a rebuild would change (after a bar
+        change, which recipes' attributes it would relabel) before anything is written.
+        """
+        return self._projection_from_table()
+
+    def snapshot(
+        self,
+        *,
+        read_units_per_second: float | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> tuple[list[StoredRecipe], list[RecipeAnswer]]:
+        """Every recipe body and every stored answer in the table, read without writing anything.
+
+        For exports (the calibration set, #222), not for deciding what to write: the scan is eventually
+        consistent, which halves its read units, and `read_units_per_second` paces it under the table's 5 RCU so a
+        long export leaves the live app's reads room. Each page then waits as long as its own consumed units take
+        at that rate. Every answer is returned, every criteria version included; the reader picks the current one.
+        """
+
+        def pace(page: dict[str, Any]) -> None:
+            units = float(page.get("ConsumedCapacity", {}).get("CapacityUnits", 0.0))
+            if read_units_per_second and units:
+                sleep(units / read_units_per_second)
+
+        rows = self._paged(
+            self._client.scan,
+            {"ConsistentRead": False, "ReturnConsumedCapacity": "TOTAL", "Limit": _SNAPSHOT_PAGE_ITEMS},
+            after_page=pace,
+        )
+        recipes = [
+            recipe
+            for row in rows
+            if row["sk"] == RECIPE_SK and "body" in row and (recipe := _stored_recipe(row)) is not None
+        ]
+        answers = [_answer_from_row(row) for row in rows if str(row["sk"]).startswith(ANSWER_PREFIX)]
+        return (
+            sorted(recipes, key=lambda recipe: recipe.external_id),
+            sorted(answers, key=lambda answer: (answer.recipe_id, answer.question, answer.criteria_hash)),
+        )
+
     def _projection_from_table(self) -> RecipeProjection:
         """The whole projection, scanned back out of the table."""
         rows = self._scan()
@@ -519,13 +564,21 @@ class DynamoCorpusBackend:
             },
         )
 
-    def _paged(self, operation: Callable[..., dict[str, Any]], kwargs: dict[str, Any]) -> list[dict[str, Any]]:
+    def _paged(
+        self,
+        operation: Callable[..., dict[str, Any]],
+        kwargs: dict[str, Any],
+        *,
+        after_page: Callable[[dict[str, Any]], None] | None = None,
+    ) -> list[dict[str, Any]]:
         """Run a `scan`/`query` until DynamoDB stops handing back a `LastEvaluatedKey`."""
         rows: list[dict[str, Any]] = []
         request = {"TableName": self._table, **kwargs}
         while True:
             page = self._retry(lambda request=request: operation(**request))
             rows.extend(page["Items"])
+            if after_page is not None:
+                after_page(page)
             if "LastEvaluatedKey" not in page:
                 return rows
             request = {**request, "ExclusiveStartKey": page["LastEvaluatedKey"]}

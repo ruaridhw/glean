@@ -48,7 +48,7 @@ def source(tmp_path: Path) -> RecipeCorpusStore:
                 recipe_id=recipe.external_id,
                 flag="tree-nut-free",
                 probability=0.02,
-                model=f"{DECISION_MODEL}-20261014",
+                model=f"{DECISION_MODEL}-20261216",
                 content_hash=content_fingerprint(
                     recipe.title, [ingredient.canonical_name for ingredient in recipe.ingredients]
                 ),
@@ -150,7 +150,7 @@ def test_the_migration_carries_each_answers_served_identity_for_the_calibrated_r
 ) -> None:
     # One answer the calibration does not cover: the migration copies it as it is, and the reader still rejects it.
     blob_decisions = DietaryDecisionStore(source.store).load()
-    uncovered = blob_decisions[0].model_copy(update={"model": "another/model-20261014"})
+    uncovered = blob_decisions[0].model_copy(update={"model": "another/model-20261216"})
     DietaryDecisionStore(source.store).save([uncovered, *blob_decisions[1:]])
 
     assert _run(tmp_path, backend, source, projections) == 0

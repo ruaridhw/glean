@@ -90,13 +90,11 @@ def test_a_bar_raised_above_a_stored_answers_probability_reads_it_as_unsure() ->
 def test_a_bar_lowered_under_a_stored_answers_probability_reads_its_label_again() -> None:
     """A label stored under an older, looser bar comes back when the bar is lowered — with no re-ask."""
 
-    answer = _answer("run", "attribute:main_protein", "chicken", probability=0.72)
-    lowered = attribute_questions_by_name({"main_protein": 0.71})
+    answer = _answer("run", "attribute:cuisine", "thai", probability=0.82)
+    lowered = attribute_questions_by_name({"cuisine": 0.80})
 
-    assert attributes_from_answers([answer], content_hash=CONTENT).main_protein is MainProtein.UNSURE
-    assert (
-        attributes_from_answers([answer], content_hash=CONTENT, questions=lowered).main_protein is MainProtein.CHICKEN
-    )
+    assert attributes_from_answers([answer], content_hash=CONTENT).cuisine is Cuisine.UNSURE
+    assert attributes_from_answers([answer], content_hash=CONTENT, questions=lowered).cuisine is Cuisine.THAI
 
 
 def test_a_dietary_answer_carries_no_attribute() -> None:

@@ -40,7 +40,7 @@ from glean.recipes.stored import StoredIngredient, StoredRecipe
 if TYPE_CHECKING:
     from glean.recipes.search_index import RecipeSummary
 
-CURRENT_MODEL = f"{DECISION_MODEL}-20261014"
+CURRENT_MODEL = f"{DECISION_MODEL}-20261216"
 # A free route's request id and the identity it answers under differ, as observed in a pilot.
 CANDIDATE = DecisionModel("baseten/mammoth-1:free", served=("baseten/mammoth-1",))
 CANDIDATE_SERVED = "baseten/mammoth-1-20261021"

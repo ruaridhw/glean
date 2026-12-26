@@ -50,7 +50,7 @@ if TYPE_CHECKING:
     from glean.recipes.projection import RecipeProjection
 
 COMPUTED_AT = datetime(2026, 10, 22, 12, 0, tzinfo=UTC)
-CURRENT_MODEL = f"{DECISION_MODEL}-20261014"
+CURRENT_MODEL = f"{DECISION_MODEL}-20261216"
 TREE_NUT_FREE = "tree-nut-free"
 
 
@@ -921,6 +921,67 @@ def test_editing_a_recipe_voids_the_attributes_asked_about_the_old_body(
     assert entry.recipe_attributes.main_protein is MainProtein.UNSURE
 
 
+def test_a_snapshot_reads_every_recipe_and_answer_and_writes_nothing(
+    backend: DynamoCorpusBackend, recipes_table: Any, projections: _CountingProjectionStore
+) -> None:
+    for recipe in synthetic_corpus():
+        backend.save(recipe)
+    backend.save_answers(
+        [
+            _labelled_answer("rec_tomato_pasta", "attribute:cuisine", "italian"),
+            _answer("rec_chicken_curry", TREE_NUT_FREE, 0.02),
+        ]
+    )
+    items_before = recipes_table.scan()["Items"]
+    published_before = projections.data
+
+    recipes, answers = backend.snapshot()
+
+    # SOURCE pointers share `sk=RECIPE` but carry no body, so they are not recipes.
+    assert [recipe.external_id for recipe in recipes] == ["rec_bean_tacos", "rec_chicken_curry", "rec_tomato_pasta"]
+    assert {(answer.recipe_id, answer.question) for answer in answers} == {
+        ("rec_chicken_curry", dietary_question(TREE_NUT_FREE)),
+        ("rec_tomato_pasta", "attribute:cuisine"),
+    }
+    assert recipes_table.scan()["Items"] == items_before
+    assert projections.data == published_before
+
+
+def test_a_rebuilt_projection_can_be_read_without_publishing_it(
+    backend: DynamoCorpusBackend, projections: _CountingProjectionStore
+) -> None:
+    recipe = next(r for r in synthetic_corpus() if r.external_id == "rec_tomato_pasta")
+    backend.save(recipe)
+    backend.save_answers([_labelled_answer("rec_tomato_pasta", "attribute:cuisine", "italian")])
+    published = projections.data
+
+    rebuilt = backend.rebuilt_projection()
+
+    assert rebuilt == loads(published)
+    assert projections.data == published
+
+
+def test_a_paced_snapshot_waits_for_the_units_each_page_consumed(backend: DynamoCorpusBackend) -> None:
+    pages = [
+        {"Items": [], "ConsumedCapacity": {"CapacityUnits": 4.0}, "LastEvaluatedKey": {"pk": "a", "sk": "b"}},
+        {"Items": [], "ConsumedCapacity": {"CapacityUnits": 1.0}},
+    ]
+    requests: list[dict[str, Any]] = []
+
+    def scan(**request: Any) -> dict[str, Any]:
+        requests.append(request)
+        return pages[len(requests) - 1]
+
+    backend._client.scan = scan  # type: ignore[method-assign]
+    waits: list[float] = []
+
+    backend.snapshot(read_units_per_second=2.0, sleep=waits.append)
+
+    assert waits == [2.0, 0.5]
+    # Eventually consistent: half the read units of the rebuild's consistent scan.
+    assert all(request["ConsistentRead"] is False for request in requests)
+
+
 def _labelled_answer(recipe_id: str, question: str, value: str) -> RecipeAnswer:
     """An attribute answer under the current wording, about the recipe's content as it stands."""
     declared = next(
@@ -933,7 +994,7 @@ def _labelled_answer(recipe_id: str, question: str, value: str) -> RecipeAnswer:
     return RecipeAnswer(
         recipe_id=recipe_id,
         question=question,
-        probability=0.86,
+        probability=0.93,
         value=value,
         model=CURRENT_MODEL,
         content_hash=content_fingerprint(recipe.title, [i.canonical_name for i in recipe.ingredients]),

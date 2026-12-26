@@ -22,7 +22,7 @@ from glean.recipes.enrichment.active_time import active_time_question
 from glean.recipes.stored import StoredIngredient, StoredRecipe
 from tests.recipes.enrichment.fakes import SNAPSHOT
 
-CURRENT_MODEL = f"{DECISION_MODEL}-20261014"
+CURRENT_MODEL = f"{DECISION_MODEL}-20261216"
 
 
 def _pantry(*names: str) -> list[PantryItem]:
@@ -1071,7 +1071,7 @@ def _enrich(corpus: RecipeCorpusStore, recipe_id: str, bucket: str) -> None:
             RecipeAnswer(
                 recipe_id=recipe_id,
                 question=question.name,
-                probability=0.9,
+                probability=0.93,
                 value=bucket,
                 model=SNAPSHOT,
                 content_hash=content_fingerprint(recipe.title, [i.canonical_name for i in recipe.ingredients]),

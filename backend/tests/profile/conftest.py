@@ -74,7 +74,7 @@ def _noul_response(probability: float) -> httpx.Response:
         200,
         json={
             "id": "gen-dec-interview",
-            "model": "typesafe/jev-1.14-20261014",
+            "model": "typesafe/jev-1.16-20261216",
             "provider": "TypeSafe",
             "answers": {"is_food_preference": {"type": "noul", "noul": probability}},
             "usage": {"input_tokens": 10, "output_tokens": 1, "cost": 0.0},

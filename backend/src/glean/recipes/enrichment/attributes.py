@@ -48,22 +48,29 @@ __all__ = [
 # The whole-food scale's order: lowest level first, which is the order a `score` question's criteria take.
 WHOLE_FOOD_LEVELS: tuple[WholeFood, ...] = (WholeFood.PROCESSED, WholeFood.MIXED, WholeFood.WHOLE)
 
-# The bars the 50-recipe check settled (spec 6.1, "Confidence bars"; G1). One sample, split across both import
-# sources, labelled by an independent model and adjudicated by the owner only where it and the decision model
-# disagreed, so these are provisional and a second sample is what would move them. At these bars that sample
-# scored: main_protein 48/48 accepted, 100% right; main_carb 48/48, 100%; dish_type 42/42, 97.6%; cuisine 36/36
-# at 0.85, 100%; whole_food 25/25 at 0.90, 96%. dish_type accepts the most at 0.75 (43/43, 97.7%) but 0.80 is
-# the spec's starting bar and the extra acceptance was one recipe, so it stays where G1 put it.
+# The bars for typesafe/jev-1.16 and the wordings below, measured on the 450 of 632 recipes an independent Opus
+# labeller labelled whose content the corpus still holds (the 50-recipe check's labels win where they exist). Each bar
+# is at least 95% right on the accepted answers (`check_recipe_attributes`'s target) and, as a change of model, no
+# less accurate and leaves no more of the corpus `unsure` than jev-1.14 did at its own bar (in brackets):
+#
+#   main_protein 0.70: 432/434 right (99.5%; 99.1%), 7.1% of the corpus unsure (8.6%)
+#   main_carb    0.70: 424/437 right (97.0%; 96.3%), 4.9% unsure (5.9%)
+#   dish_type    0.95: 261/268 right (97.4%; 96.9%), 37.8% unsure (43.8%). 0.90 also meets 95% (297/312).
+#   cuisine      0.85: 257/267 right (96.3%; 95.2%), 48.0% unsure (53.4%)
+#   whole_food   0.95: 242/248 right (97.6%; 97.4%), 63.0% unsure (72.8%). 0.90 also meets 95% (290/305).
+#
+# The wordings were tuned on half of those recipes and checked on the other half.
 #
 # A bar is not part of a question's criteria hash, and it is applied when an answer is read, not when it is
 # stored: retuning one therefore takes effect on the next read with no re-ask — raising it turns the labels it
-# now rejects into `unsure`, lowering it recovers labels stored under the old bar.
+# now rejects into `unsure`, lowering it recovers labels stored under the old bar. Planning reads the attributes
+# the projection cached at its last rebuild, so a retune reaches planning when the projection is rebuilt.
 MEASURED_BARS: dict[str, float] = {
-    "main_protein": 0.80,
-    "main_carb": 0.80,
-    "dish_type": 0.80,
+    "main_protein": 0.70,
+    "main_carb": 0.70,
+    "dish_type": 0.95,
     "cuisine": 0.85,
-    "whole_food": 0.90,
+    "whole_food": 0.95,
 }
 
 _PROTEIN = ChoiceQuestion(
@@ -75,7 +82,10 @@ _PROTEIN = ChoiceQuestion(
         "frittata or a macaroni cheese, is vegetarian_other. Tofu, tempeh, seitan, Quorn and meat-free "
         "substitutes are tofu_or_plant_protein. Beans, lentils, chickpeas and other pulses are "
         "beans_and_pulses, not none. Use none only when no protein is central to the dish, and mixed only "
-        "when two or more proteins carry it equally."
+        "when two or more proteins carry it equally. "
+        "Judge by what the finished plate is about: beans, lentils or chickpeas in quantity alongside no "
+        "meat or fish are beans_and_pulses; a vegetable dish dressed with cheese or egg is "
+        "vegetarian_other."
     ),
     criteria={
         MainProtein.CHICKEN.value: (
@@ -109,7 +119,9 @@ _CARB = ChoiceQuestion(
         "around, not a garnish: garlic bread beside a pasta bake is still pasta. A dish served on rice or "
         "with a rice base is rice; a dish rolled in a wrap, a burger in a bun or a sandwich is "
         "bread_or_wraps. Use other_grains for couscous, quinoa, bulgur and polenta, and none when no "
-        "carbohydrate is central."
+        "carbohydrate is central. "
+        "Judge by what most of the plate's starch is, as listed in the ingredients and served in the "
+        "method."
     ),
     criteria={
         MainCarb.RICE.value: "Rice is the base or the accompaniment the dish is built around.",
@@ -128,10 +140,17 @@ _DISH_TYPE = ChoiceQuestion(
         "curry even when it is cooked in one pan; a thick dish of vegetables and pulses simmered in liquid "
         "is soup_or_stew rather than curry; anything with the starch and protein tossed together over high "
         "heat is stir_fry; rice cooked into the dish itself is rice_dish. Use other when none of the shapes "
-        "fit."
+        "fit. "
+        "Decide by how the dish is cooked and served, not its flavour. Anything finished as a bake in the "
+        "oven (including pasta bakes) is pie_or_bake; meat, sausages or a traybake cooked in the oven is "
+        "roast_or_traybake (even a curry traybake); a chilli served in tortillas is handheld; strips "
+        "stir-fried with veg are stir_fry even with a spiced sauce; a chicken or bean stew is "
+        "soup_or_stew, not curry."
     ),
     criteria={
-        DishType.CURRY.value: "A spiced dish with a sauce, served with rice or bread.",
+        DishType.CURRY.value: (
+            "A curry: a spiced South or South-East Asian style sauce simmered and served with rice or bread."
+        ),
         DishType.STIR_FRY.value: (
             "Ingredients tossed over high heat in a wok or wide pan, usually with noodles or rice."
         ),
@@ -155,7 +174,9 @@ _CUISINE = ChoiceQuestion(
         "spices and the method. A dish the source calls '<cuisine>-Inspired' takes that cuisine. There is no "
         "fusion value: a dish that genuinely mixes two traditions, with no dominant one, is other. Use other "
         "also for a cuisine this list does not name. Use British for the everyday British repertoire "
-        "(roasts, pies, fish and chips, shepherd's pie) rather than for a dish adopted from elsewhere."
+        "(roasts, pies, fish and chips, shepherd's pie) rather than for a dish adopted from elsewhere. "
+        "Judge by the dish's own tradition, not by a single seasoning; a fusion takes the cuisine its "
+        "title names."
     ),
     criteria={
         Cuisine.BRITISH.value: "British and Irish home cooking: roasts, pies, stews, fish and chips, puddings.",
@@ -189,7 +210,11 @@ _WHOLE_FOOD = ScoreQuestion(
         "How much of this dish is cooked from unprocessed ingredients? Judge by the ingredients, not by the "
         "effort or the length of the method: a long recipe built on a jar of sauce is mixed, and a quick one "
         "of fresh vegetables, pulses and rice is whole. A single shortcut in an otherwise from-scratch dish "
-        "is mixed, not processed."
+        "is mixed, not processed. "
+        "Everyday staples are not shortcuts: bread, buns, naan, tortillas, pasta, rice, noodles, "
+        "mayonnaise, mustard, cheese, yoghurt, butter, soy sauce, vinegar, honey, spice blends and "
+        "seasoning. A shortcut is a ready-made sauce, paste, stock, soup, gravy, dressing or ready-cooked "
+        "product."
     ),
     criteria=[
         # Lowest level first: a `score` question orders its criteria from the bottom of the scale.

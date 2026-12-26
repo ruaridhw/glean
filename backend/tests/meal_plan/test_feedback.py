@@ -48,7 +48,7 @@ class Decisions:
             200,
             json={
                 "id": "gen-dec",
-                "model": "typesafe/jev-1.14-20261014",
+                "model": "typesafe/jev-1.16-20261216",
                 "provider": "TypeSafe",
                 "answers": {"is_food_preference": {"type": "noul", "noul": self.probability}},
                 "usage": {"input_tokens": 1, "output_tokens": 1, "cost": 0.0},

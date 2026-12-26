@@ -21,7 +21,6 @@ from glean.decisions import ScoreQuestion
 from glean.recipes.attributes import ACTIVE_TIME_QUESTION, ActiveTimeBucket
 from glean.recipes.enrichment.enricher import (
     ATTRIBUTE_BAR_MODEL,
-    DEFAULT_ATTRIBUTE_BAR,
     EnrichmentQuestion,
     attribute_bar,
     method_state,
@@ -51,7 +50,9 @@ _QUESTION = ScoreQuestion(
         "not hands-on time. Count the work of every stage, including preparation and assembly. The state "
         "gives the source's stated preparation time (prep_time_mins) and its total time (total_time_mins) as "
         "hints: prep_time_mins is often a small fraction of the real hands-on time, so treat it as a lower "
-        "bound and not as the answer, and treat total_time_mins as the ceiling."
+        "bound and not as the answer, and treat total_time_mins as the ceiling. "
+        "Typical home cooks: a simple one-tray or one-pan dish is under 15 minutes of work; most weeknight recipes "
+        "with chopping and a pan are 15 to 30 minutes."
     ),
     criteria=[
         # Lowest bucket first: a `score` question orders its criteria from the bottom of the scale.
@@ -64,13 +65,11 @@ _QUESTION = ScoreQuestion(
 )
 
 
-# Active time keeps the 0.8 the spec starts at, and it is the one bar the 50-recipe check did not move. The
-# model is rarely confident about hands-on work: 35 of the sample's 50 answers were under even the 0.7 floor,
-# at 0.70 the 15 it accepted were right 86.7% of the time, and at the shipped 0.80 the sample accepted a single
-# answer and that one was wrong (it said 15-30 where the label was "<=15", the safe direction). So the time
-# bucket is close to inert in practice: nearly every recipe reads as `unsure` and the household's cap falls
-# back to total time, which is what it did before V5. A second sample is what would change this.
-ACTIVE_TIME_BAR = DEFAULT_ATTRIBUTE_BAR
+# The lowest bar, in steps of 0.01, that meets the 95% target for typesafe/jev-1.16 on the labelled recipes: 44 of 45
+# accepted answers right, and 87.8% of the corpus `unsure`, where the household's cap falls back to total time
+# (jev-1.14: 19 of 21 right at 0.80, 89.9% unsure). 0.80 would cut `unsure` to 60.9% but is right only 92.3% of the
+# time. The margin is thin: 0.90 is right 48 times in 52.
+ACTIVE_TIME_BAR = 0.91
 
 
 @dataclass(frozen=True)

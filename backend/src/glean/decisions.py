@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 # Pinned, never "-latest": callers set thresholds on this snapshot's probabilities,
 # and those thresholds don't carry over to another version.
-DECISION_MODEL = "typesafe/jev-1.14"
+DECISION_MODEL = "typesafe/jev-1.16"
 DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
 
 

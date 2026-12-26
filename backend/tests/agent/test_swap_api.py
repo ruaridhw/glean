@@ -85,7 +85,7 @@ def _decisions(probability: float) -> DecisionClient:
             200,
             json={
                 "id": "gen-dec-swap",
-                "model": "typesafe/jev-1.14-20261014",
+                "model": "typesafe/jev-1.16-20261216",
                 "provider": "TypeSafe",
                 "answers": {name: {"type": "noul", "noul": probability} for name in names},
                 "usage": {"input_tokens": 1, "output_tokens": 1, "cost": 0.0},

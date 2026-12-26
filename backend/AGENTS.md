@@ -22,6 +22,12 @@ uv run python scripts/enrich_corpus.py --local .cache/glean_recipe_cache --dry-r
 # a free compare). The sample and its v5-check/ answers live outside the repo; `make check-attributes SAMPLE=...`.
 uv run python scripts/check_recipe_attributes.py enrich --sample <sample-dir>
 uv run python scripts/check_recipe_attributes.py compare --sample <sample-dir>
+# recalibrates the bars from prod's stored answers (#222), free: export a versioned calibration set (read-only;
+# it lives outside the repo, --upload is owner-run), then replay the bars over it and print each curve.
+uv run python -m scripts.export_calibration_set --table glean-recipes-<env> --bucket <recipe-cache-bucket> --labels ... --labelled-corpus ... --out <dir>
+uv run python -m scripts.calibrate_bars --set <dir> --out <dir>/curves
+# a bar change reaches planning only when the projection is rebuilt; preview what it would relabel first.
+uv run python scripts/build_recipe_index.py --table glean-recipes-<env> --bucket <recipe-cache-bucket> --dry-run
 ```
 
 ## Architecture
@@ -81,13 +87,13 @@ Stateless FastAPI backend deployed as AWS Lambda (Mangum adapter). All app state
     model covers.
   - `coverage.py` — the per-question coverage report (current / stale / missing / failed), printed as a
     table by `scripts/enrich_corpus.py` and readable as data.
-  - `dietary.py` — the first enricher: six `noul` questions with ADR 0011's thresholds unchanged, owned by
+  - `dietary.py` — the first enricher: six `noul` questions deciding ADR 0011's policy, owned by
     `CALIBRATED_DIETARY` (the model and cutoffs as one reviewed `DietaryCalibration`).
     `meal_plan/dietary_decisions.py` is now the read side and re-exports those questions.
   - `attributes.py` — five questions per recipe: `choice` for `main_protein`, `main_carb`, `dish_type` and
     `cuisine`, `score` for `whole_food`. Accepted only at the attribute's bar (0.8 by default, per-attribute
     tunable, never below 0.7), otherwise stored `unsure`.
-    Its bars, and active time's, are for `ATTRIBUTE_BAR_MODEL` (the model the 50-recipe check asked), so
+    Its bars, and active time's, are for `ATTRIBUTE_BAR_MODEL` (the pinned model they were measured on), so
     those questions accept no other model's answers, as dietary's do under its calibration.
   - `active_time.py` — one `score` over the method, with the stated prep and total times as hints, answering
     with one of G1's five buckets. Below its bar it stores `unsure`, and the filter falls back to total time.

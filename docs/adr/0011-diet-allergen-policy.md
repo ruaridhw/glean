@@ -7,7 +7,7 @@ date: 2026-10-15
 
 The household's allergy drives real policy, not just filter flags:
 
-- **Tree nuts and peanuts are tracked separately.** "Nut-free" is not one bucket: satay and chilli crisp flag peanuts and are fine for a tree-nut allergy.
+- **Tree nuts and peanuts are tracked separately.** "Nut-free" is not one bucket: satay and chilli crisp flag peanuts and are fine for a tree-nut allergy. Chestnuts count as tree nuts; water chestnuts do not.
 - **Korma paste and tikka masala paste count as containing tree nuts,** so recipes using them are excluded from nut-free plans unless the paste is labelled nut-free. Pasanda-style seasoning is fine. This is a household risk call, not a reading of the average label.
 - **Pesto is allowed for vegetarian plans,** consistent with parmesan being allowed; it stays excluded for nut-free (pine nuts), vegan and dairy-free.
 - **Ground truth on whether a processed ingredient contains an allergen is the ingredient and allergen lists published on the Tesco, Sainsbury's and Ocado online shops** — checked in a real browser, since those sites block plain HTTP clients. Model output is never its own ground truth.

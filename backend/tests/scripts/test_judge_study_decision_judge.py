@@ -28,7 +28,7 @@ MEAL_PLAN_INPUTS = {
 
 def _answer(probabilities: list[float], score: float, confidence: float) -> dict[str, Any]:
     return {
-        "model": "typesafe/jev-1.14-20261014",
+        "model": "typesafe/jev-1.16-20261216",
         "id": "gen-dec-1",
         "provider": "TypeSafe",
         "answers": {
@@ -71,7 +71,7 @@ class TestDecisionJudge:
         assert judgement.confidence == 0.7
         assert judgement.probabilities == [0.0, 0.0, 0.1, 0.7, 0.2]
         assert judgement.cost_usd == pytest.approx(1.7e-5)
-        assert judgement.model == "typesafe/jev-1.14-20261014"
+        assert judgement.model == "typesafe/jev-1.16-20261216"
         assert judgement.score == 4
 
     def test_latency_is_the_time_the_call_took(self) -> None:

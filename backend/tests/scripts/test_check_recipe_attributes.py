@@ -35,12 +35,12 @@ def test_the_enrich_step_asks_the_model_about_the_sample_and_writes_the_answers(
     written = json.loads(answers_path.read_text())
     # The bars this build ships, recorded for the report; they do not decide what is stored.
     assert written["bars"] == {
-        "main_protein": 0.8,
-        "main_carb": 0.8,
-        "dish_type": 0.8,
+        "main_protein": 0.7,
+        "main_carb": 0.7,
+        "dish_type": 0.95,
         "cuisine": 0.85,
-        "whole_food": 0.9,
-        "active_time": 0.8,
+        "whole_food": 0.95,
+        "active_time": 0.91,
     }
     assert set(written["answers"]["rec_one"]) == set(ATTRIBUTES)
     assert written["answers"]["rec_one"]["main_protein"]["value"] == "chicken"  # the fake's top option, at 0.9
@@ -231,24 +231,24 @@ def test_an_answer_under_the_marked_bar_reads_as_unsure_even_though_its_label_is
 
 
 def test_the_report_marks_each_attribute_at_the_bar_production_reads_it_with() -> None:
-    """Cuisine ships at 0.85 and whole food at 0.90, so one shared mark would misreport both."""
+    """Cuisine ships at 0.85 and dish type at 0.95, so one shared mark would misreport both."""
     answers = {
         "rec_a": {"cuisine": {"value": "thai", "probability": 0.84}},
-        "rec_b": {"whole_food": {"value": "whole", "probability": 0.89}},
+        "rec_b": {"dish_type": {"value": "curry", "probability": 0.94}},
     }
     labels = {
         "rec_a": {"cuisine": "thai"},
-        "rec_b": {"whole_food": "whole"},
+        "rec_b": {"dish_type": "curry"},
     }
 
     rendered = check_recipe_attributes.render_comparison(check_recipe_attributes.compare_answers(answers, labels))
     cuisine = _block(rendered, "cuisine:")
-    whole_food = _block(rendered, "whole_food:")
+    dish_type = _block(rendered, "dish_type:")
 
     assert "1 answer(s) fall below the marked 0.85 bar" in cuisine
     assert "*0.85" in cuisine  # the marker sits on cuisine's shipped bar, not on 0.80
-    assert "1 answer(s) fall below the marked 0.90 bar" in whole_food
-    assert "*0.90" in whole_food
+    assert "1 answer(s) fall below the marked 0.95 bar" in dish_type
+    assert "*0.95" in dish_type
     assert "Marked bar: each attribute's shipped bar" in rendered
 
 

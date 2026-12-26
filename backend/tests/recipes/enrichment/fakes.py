@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from glean.recipe_api.blob_store import BlobStore
     from glean.recipes.answers import RecipeAnswer
 
-SNAPSHOT = f"{DECISION_MODEL}-20261014"
+SNAPSHOT = f"{DECISION_MODEL}-20261216"
 # Any recipe naming this ingredient looks like a nut/animal product to the fake, and so scores high.
 MARKER = "pesto"
 DINNER = "test:dinner"

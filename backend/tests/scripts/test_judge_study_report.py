@@ -52,7 +52,7 @@ def _results() -> Results:
         _judged("receipt_scan/0/0+stress", "receipt_scan", origin="stress", panel=(2, 2), llm=2, decision=2),
     ]
     return Results(
-        models={"decision:meal_plan": "typesafe/jev-1.14-20261014", "llm:meal_plan": "z-ai/glm-5.2"},
+        models={"decision:meal_plan": "typesafe/jev-1.16-20261216", "llm:meal_plan": "z-ai/glm-5.2"},
         items=items,
         failures=[Failure(judge="llm", item_id="meal_plan/0/0", repeat=2, error="OutputParserException: empty")],
     )
