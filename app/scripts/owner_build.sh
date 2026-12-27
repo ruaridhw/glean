@@ -56,10 +56,7 @@ flutter build apk --release -t lib/main.dart \
 APKSIGNER="$(find "$SDK/build-tools" -type f -name apksigner | sort -V | tail -1)"
 test -x "$APKSIGNER" || fail "apksigner not found under $SDK/build-tools"
 
-normalise() { tr '[:lower:]' '[:upper:]' | tr -d ':[:space:]'; }
-ACTUAL="$("$APKSIGNER" verify --verbose --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1 | normalise)"
-EXPECTED="$(printf '%s' "$EXPECTED_SIGNING_CERT_SHA256" | normalise)"
-[ -n "$ACTUAL" ] && [ "$ACTUAL" = "$EXPECTED" ] || fail "release certificate fingerprint mismatch: built with the wrong key"
+python3 "$SCRIPTS_DIR/check_signature.py" "$APK" --apksigner "$APKSIGNER" --expected "$EXPECTED_SIGNING_CERT_SHA256"
 
 python3 "$SCRIPTS_DIR/check_apk.py" "$APK" --expect owner --version-code "$VERSION_CODE"
 
